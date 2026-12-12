@@ -9,4 +9,4 @@
 ## Next Session Startup
 
 1. Read `AGENTS.md`, `GEMINI.md`, `feature_list.json`, and `progress.md`.
-2. Run `./init.sh && npm run test:e2e`.
+2. Run `npm run init` (Windows / macOS / Linux) or `./init.sh` (macOS / Linux) followed by `npm run test:e2e`.

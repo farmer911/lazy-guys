@@ -1,11 +1,11 @@
 # Active Task State
 
 ## Goal
-Implement static `EN` (default) / `VI` UI internationalization across all 5 portfolio routes (`specs/plans/2026-11-28-ui-i18n-en-vi.md`) with zero external dependencies, `localStorage['lg-lang']` + `<html lang>` sync, accessible Desktop/Mobile `Navbar` switchers, UTC-safe localized dates, and localized Zod v4 form errors.
+Install `graphify`, `caveman`, and `headroom` globally on Windows, add self-contained `test-driven-development` and `writing-skills` skills to `.agents/skills/`, and harden `lazy-guy` scripts/hooks/tests for cross-platform Windows + macOS/Linux stability.
 
 ## Checklist
-- [x] Task 1: Typed `EN`/`VI` Dictionary, Store `locale` Slice, Pre-Paint `<html lang>` & `Navbar` Switcher
-- [x] Task 2: Home, Projects, Case Study, Footer CTA & Error Boundaries Localization
-- [x] Task 3: Experience/CV, Tech Stack & Contact Page + Localized Zod v4 Validation Alerts
-- [x] Task 4: Playwright E2E Locale Persistence & Multi-Viewport Zero-Overflow Matrix
-- [x] Final Review & Gate: Independent static diff review + fresh synchronous verification suite (`0` errors, `0` warnings)
+- [x] Step 1: Install `uv`, Python 3.13, `graphify` (`Graphify-Labs/graphify`), `headroom` (+ MCP), and `caveman` globally on Windows
+- [x] Step 2: Add `.agents/skills/test-driven-development/SKILL.md` and `.agents/skills/writing-skills/SKILL.md` and register in `using-superpowers/SKILL.md`
+- [x] Step 3: RED — Add failing regression tests for `edit_file` `Edits` bypass, `vite`-free `PreToolUse`, and cross-platform harness behavior
+- [x] Step 4: GREEN — Patch `scripts/agent-hooks.mjs`, `scripts/check-harness.mjs`, `scripts/*-kb.test.mjs`, `package.json`, and add `scripts/run-python-tests.mjs` + `scripts/init.mjs`
+- [x] Step 5: Sync artifacts and run fresh full verification (`check:harness`, `typecheck`, `test:unit`, `build`)

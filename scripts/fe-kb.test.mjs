@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { pathToFileURL } from 'node:url';
 
 const ROOT_DIR = path.resolve(import.meta.dirname, '..');
 const META_CLI_PATH = path.join(
@@ -38,7 +39,7 @@ function countLines(raw) {
 }
 
 test('fe-kb passes validatePack, matches kb-cli.mjs byte-for-byte, and enforces guide hygiene budgets', async () => {
-  const { validatePack } = await import(META_CLI_PATH);
+  const { validatePack } = await import(pathToFileURL(META_CLI_PATH).href);
 
   assert.equal(fs.existsSync(FE_KB_DIR), true, 'Expected .agents/skills/fe-kb directory to exist');
   assert.equal(
@@ -94,7 +95,7 @@ test('fe-kb passes validatePack, matches kb-cli.mjs byte-for-byte, and enforces 
 });
 
 test('fe-kb searchGuides ranks all 5 frontend guides in top 2 for natural action queries', async () => {
-  const { searchGuides, retrieveGuides } = await import(META_CLI_PATH);
+  const { searchGuides, retrieveGuides } = await import(pathToFileURL(META_CLI_PATH).href);
 
   const queryPairs = [
     ['derived state effect reset', 'effect-boundaries-and-derived-state'],
@@ -122,7 +123,7 @@ test('fe-kb searchGuides ranks all 5 frontend guides in top 2 for natural action
 });
 
 test('fe-kb scanTarget catches effect-sync-setstate and bare-focus-outline-none with keepWhen/dropWhen while ignoring clean code', async () => {
-  const { scanTarget } = await import(META_CLI_PATH);
+  const { scanTarget } = await import(pathToFileURL(META_CLI_PATH).href);
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fe-kb-scan-test-'));
 
   try {

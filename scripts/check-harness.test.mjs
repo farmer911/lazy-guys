@@ -6,6 +6,34 @@ import path from 'node:path';
 import test from 'node:test';
 import { validateHarness } from './check-harness.mjs';
 
+function resolveBashPath() {
+  if (process.platform !== 'win32') return null;
+  for (const candidate of [
+    'C:\\Program Files\\Git\\bin\\bash.exe',
+    'C:\\Program Files\\Git\\usr\\bin\\bash.exe',
+    'C:\\Program Files (x86)\\Git\\bin\\bash.exe',
+  ]) {
+    if (fs.existsSync(candidate)) return candidate;
+  }
+  return 'bash';
+}
+
+function runBashScript(scriptPath, args, options) {
+  const bashExe = resolveBashPath();
+  if (bashExe) {
+    return execFileSync(bashExe, [scriptPath, ...args], options);
+  }
+  return execFileSync(scriptPath, args, options);
+}
+
+function normalizeShellPath(p) {
+  const trimmed = String(p ?? '').trim();
+  if (process.platform === 'win32' && /^\/[a-z]\//i.test(trimmed)) {
+    return `${trimmed[1].toUpperCase()}:${trimmed.slice(2)}`;
+  }
+  return trimmed;
+}
+
 function makeValidEvaluation(featureId = 'feat-001', overrides = {}) {
   return {
     featureId,
@@ -478,7 +506,9 @@ test('flags missing or non-executable .githooks and .agents/hooks.json', () => {
   fs.unlinkSync(path.join(dir, '.agents', 'hooks.json'));
 
   const errors = validateHarness(dir);
-  assert.match(errors.join('\n'), /pre-commit.*executable/i);
+  if (process.platform !== 'win32') {
+    assert.match(errors.join('\n'), /pre-commit.*executable/i);
+  }
   assert.match(errors.join('\n'), /\.agents\/hooks\.json/);
   fs.rmSync(dir, { recursive: true, force: true });
 });
@@ -651,7 +681,9 @@ test('rejects imperative second-person SKILL.md description, broken relative lin
   assert.ok(errors.some((e) => e.includes('broken-skill/SKILL.md') && /Use when/i.test(e)));
   assert.ok(errors.some((e) => e.includes('references/does-not-exist.md')));
   assert.ok(errors.some((e) => e.includes('../missing-skill/scripts/tool')));
-  assert.ok(errors.some((e) => e.includes('broken-skill/scripts/helper') && /executable/i.test(e)));
+  if (process.platform !== 'win32') {
+    assert.ok(errors.some((e) => e.includes('broken-skill/scripts/helper') && /executable/i.test(e)));
+  }
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
@@ -680,28 +712,31 @@ test('executing-plans bundled scripts run end-to-end without external subagent-d
     const baseMain = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repoDir, encoding: 'utf8' }).trim();
 
     const scriptsDir = path.resolve(process.cwd(), '.agents', 'skills', 'executing-plans', 'scripts');
-    const wsOut = execFileSync(path.join(scriptsDir, 'sdd-workspace'), [planPath], {
-      cwd: repoDir,
-      encoding: 'utf8',
-    }).trim();
+    const wsOut = normalizeShellPath(
+      runBashScript(path.join(scriptsDir, 'sdd-workspace'), [planPath], {
+        cwd: repoDir,
+        encoding: 'utf8',
+      })
+    );
     assert.ok(fs.existsSync(wsOut));
 
-    const startOut = execFileSync(path.join(scriptsDir, 'task-start'), [planPath, '1'], {
+    const startOut = runBashScript(path.join(scriptsDir, 'task-start'), [planPath, '1'], {
       cwd: repoDir,
       encoding: 'utf8',
     });
     const briefMatch = startOut.match(/^brief:\s*(.+)$/m);
     const baseMatch = startOut.match(/^base:\s*([0-9a-f]{40})$/m);
-    assert.ok(briefMatch && fs.existsSync(briefMatch[1].trim()));
-    assert.match(fs.readFileSync(briefMatch[1].trim(), 'utf8'), /### Task 1: First Unit/);
-    assert.ok(!/### Task 2/.test(fs.readFileSync(briefMatch[1].trim(), 'utf8')));
+    const briefFile = normalizeShellPath(briefMatch?.[1]);
+    assert.ok(briefMatch && fs.existsSync(briefFile));
+    assert.match(fs.readFileSync(briefFile, 'utf8'), /### Task 1: First Unit/);
+    assert.ok(!/### Task 2/.test(fs.readFileSync(briefFile, 'utf8')));
     assert.ok(baseMatch);
 
     fs.writeFileSync(path.join(repoDir, 'feature.txt'), 'done\n');
     execFileSync('git', ['add', 'feature.txt'], { cwd: repoDir, stdio: 'ignore' });
     execFileSync('git', ['commit', '-m', 'feat: task 1'], { cwd: repoDir, stdio: 'ignore' });
 
-    const doneOut = execFileSync(
+    const doneOut = runBashScript(
       path.join(scriptsDir, 'task-done'),
       [planPath, '1', baseMatch[1], '--', 'node', '-e', 'console.log("1 passed")'],
       { cwd: repoDir, encoding: 'utf8' }
@@ -709,11 +744,12 @@ test('executing-plans bundled scripts run end-to-end without external subagent-d
     assert.match(doneOut, /Task 1: complete/);
     assert.match(fs.readFileSync(path.join(wsOut, 'progress.md'), 'utf8'), /Task 1: complete/);
 
-    const pkgPath = execFileSync(
-      path.join(scriptsDir, 'review-package'),
-      [planPath, baseMain, 'HEAD'],
-      { cwd: repoDir, encoding: 'utf8' }
-    ).trim();
+    const pkgPath = normalizeShellPath(
+      runBashScript(path.join(scriptsDir, 'review-package'), [planPath, baseMain, 'HEAD'], {
+        cwd: repoDir,
+        encoding: 'utf8',
+      })
+    );
     assert.ok(fs.existsSync(pkgPath));
     assert.match(fs.readFileSync(pkgPath, 'utf8'), /\+done/);
   } finally {
@@ -1144,17 +1180,21 @@ test('Round 2 Audit H5/M4/M7: flags specs/contracts syntax errors, tightens live
       );
       fs.writeFileSync(planB, '# Demo B\n\n### Task 1: B\n- [ ] Step 1\n');
       const scriptsDir = path.resolve(process.cwd(), '.agents', 'skills', 'executing-plans', 'scripts');
-      const wsA = execFileSync(path.join(scriptsDir, 'sdd-workspace'), [planA], {
-        cwd: repoDir,
-        encoding: 'utf8',
-      }).trim();
-      const wsB = execFileSync(path.join(scriptsDir, 'sdd-workspace'), [planB], {
-        cwd: repoDir,
-        encoding: 'utf8',
-      }).trim();
+      const wsA = normalizeShellPath(
+        runBashScript(path.join(scriptsDir, 'sdd-workspace'), [planA], {
+          cwd: repoDir,
+          encoding: 'utf8',
+        })
+      );
+      const wsB = normalizeShellPath(
+        runBashScript(path.join(scriptsDir, 'sdd-workspace'), [planB], {
+          cwd: repoDir,
+          encoding: 'utf8',
+        })
+      );
       assert.notEqual(wsA, wsB, 'sdd-workspace must not collide on identical plan basenames in different dirs');
       assert.ok(fs.existsSync(path.join(wsA, 'progress.md')), 'sdd-workspace must initialize progress.md');
-      execFileSync(path.join(scriptsDir, 'task-brief'), [planA, '1'], { cwd: repoDir, encoding: 'utf8' });
+      runBashScript(path.join(scriptsDir, 'task-brief'), [planA, '1'], { cwd: repoDir, encoding: 'utf8' });
       const brief = fs.readFileSync(path.join(wsA, 'task-1-brief.md'), 'utf8');
       assert.doesNotMatch(brief, /Post-Plan Verification/, 'task-brief must stop at trailing ## section');
     } finally {
@@ -1252,4 +1292,25 @@ test('Self-Evolve Package Script Gate: requires root preview:web production buil
 
 test('passes on current repository root', () => {
   assert.deepEqual(validateHarness(process.cwd()), []);
+});
+
+test('Self-Evolve Ghost Skill Gate: flags SKILL.md referencing a non-existent sibling skill via load/use directive while allowing valid skills', () => {
+  const dir = makeTempFixture();
+  try {
+    const skillDir = path.join(dir, '.agents', 'skills', 'demo-skill');
+    fs.mkdirSync(skillDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(skillDir, 'SKILL.md'),
+      '---\nname: demo-skill\ndescription: Use when testing ghost skills. Not for production.\n---\n\nLoad `nonexistent-ghost-skill` before proceeding.\n'
+    );
+
+    const errors = validateHarness(dir);
+    assert.match(
+      errors.join('\n'),
+      /demo-skill\/SKILL\.md.*nonexistent-ghost-skill/i,
+      'Expected ghost skill reference to be flagged'
+    );
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

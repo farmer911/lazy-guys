@@ -1,9 +1,24 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { validateHarness } from './check-harness.mjs';
 import { summarizeTranscriptTokens } from './token-stats.mjs';
+
+function loadValidateHarnessSync() {
+  try {
+    const req = createRequire(import.meta.url);
+    return req('./check-harness.mjs').validateHarness;
+  } catch (err) {
+    return () => [
+      `Harness validator unavailable (${err?.code || err?.message || 'unknown error'}); run npm install`,
+    ];
+  }
+}
+
+function normalizeCmdName(rawToken) {
+  return path.basename(String(rawToken ?? '')).toLowerCase().replace(/\.(?:exe|cmd|bat)$/i, '');
+}
 
 const CODE_EDIT_RE =
   /^(?:apps\/|scripts\/|db\/|\.agents\/workflows\/|specs\/contracts\/|\.githooks\/|\.github\/workflows\/|\.agents\/hooks\.json$|package\.json$|init\.sh$|docker-compose\.yml$)/i;
@@ -24,7 +39,7 @@ const TOP_LEVEL_PROTECTED_DIRS = new Set([
 ]);
 
 const VERIFY_CORE_PATTERN =
-  '(?:(?:[A-Z_][A-Z0-9_]*=\\S+\\s+)*(?:(?:bash\\s+)?\\.\\/init\\.sh\\b|npm\\s+run\\s+(?:test(?::unit|:e2e)?|typecheck|build)\\b|node\\s+--test\\b|npx\\s+(?:vitest|tsc|playwright)\\b))';
+  '(?:(?:[A-Z_][A-Z0-9_]*=\\S+\\s+)*(?:(?:bash\\s+)?\\.\\/init\\.sh\\b|node\\s+scripts\\/(?:init|run-python-tests)\\.mjs\\b|npm\\s+run\\s+(?:init|test(?::unit|:e2e|:py)?|typecheck|build)\\b|node\\s+--test\\b|npx\\s+(?:vitest|tsc|playwright)\\b))';
 
 const VERIFICATION_CMD_RE = new RegExp(`(?:^|[;&|\\n]\\s*)${VERIFY_CORE_PATTERN}`);
 const VERIFY_INLINE_RE = new RegExp(VERIFY_CORE_PATTERN);
@@ -63,18 +78,18 @@ const EVALUATIONS_PATH_RE =
   /(?:^|[\s'"=;/>(<{,]|\s-[a-zA-Z]*[oO])evaluations(?:\/[^\s'";|&)]*|(?=$|[\s'";|&)]))/i;
 
 const SHELL_ONLY_MUTATION_RE =
-  /(?:(?:>>|>(?!>))(?!\s*&|\s*\/dev\/null)|\btee\b|\bsed\s+(?:-[a-zA-Z]*i|--in-place)\b|\bperl\s+-[a-zA-Z]*i|\bcp\b|\bmv\b|\brm\b|\btouch\b|\btruncate\b|\bdd\b|\bunlink\b|\bfind\b[^|;\n]*-delete\b|(?:^|[;&|\n]\s*)(?:(?:sudo|env|command)\s+)*(?:\/(?:usr\/)?bin\/)?install\b|\bln\b|\brsync\b|\bsponge\b|\bpatch\b|\btar\b|\bunzip\b|\bditto\b|\bcurl\b[^|;\n]*(?:\s-[a-zA-Z]*[oO](?:\b|\S+)|\s--output(?:=|\s)|\s--remote-name\b)|\bwget\b(?![^|;\n]*(?:\s-O\s*-|\s--output-document=-|\s--spider\b))|\bgit(?:\s+(?:-[Cc]\s+\S+|--git-dir(?:=|\s+)\S+|--work-tree(?:=|\s+)\S+|--no-pager))*\s+(?:checkout|restore|stash\s+(?:pop|apply)|cherry-pick|merge|am|apply|rebase)\b)/;
+  /(?:(?:>>|>(?!>))(?!\s*&|\s*\/dev\/null)|\btee\b|\bsed\s+(?:-[a-zA-Z]*i|--in-place)\b|\bperl\s+-[a-zA-Z]*i|\bcp\b|\bmv\b|\brm\b|\btouch\b|\btruncate\b|\bdd\b|\bunlink\b|\bfind\b[^|;\n]*-delete\b|(?:^|[;&|\n]\s*)(?:(?:sudo|env|command)\s+)*(?:\/(?:usr\/)?bin\/)?install\b|\bln\b|\brsync\b|\bsponge\b|\bpatch\b|\btar\b|\bunzip\b|\bditto\b|\bcurl\b[^|;\n]*(?:\s-[a-zA-Z]*[oO](?:\b|\S+)|\s--output(?:=|\s)|\s--remote-name\b)|\bwget\b(?![^|;\n]*(?:\s-O\s*-|\s--output-document=-|\s--spider\b))|\b(?:Set-Content|Add-Content|Out-File|Remove-Item|Copy-Item|Move-Item|New-Item|Clear-Content)\b|\bgit(?:\.exe)?(?:\s+(?:-[Cc]\s+\S+|--git-dir(?:=|\s+)\S+|--work-tree(?:=|\s+)\S+|--no-pager))*\s+(?:checkout|restore|stash\s+(?:pop|apply)|cherry-pick|merge|am|apply|rebase)\b)/i;
 
 const NESTED_SHELL_RE =
-  /\b(?:sh|bash|zsh|dash|ksh|fish)\s+-[a-zA-Z]*c\b|\|\s*(?:env\s+)?(?:\/(?:usr\/)?bin\/)?(?:sh|bash|zsh|dash|ksh|fish)\b|\beval\b|\bxargs\b|\bawk\b/i;
+  /\b(?:sh|bash|zsh|dash|ksh|fish)(?:\.exe)?\s+-[a-zA-Z]*c\b|\b(?:powershell|pwsh)(?:\.exe)?\s+(?:-[a-zA-Z]*c\b|-command\b)|\bcmd(?:\.exe)?\s+\/c\b|\|\s*(?:env\s+)?(?:\/(?:usr\/)?bin\/)?(?:sh|bash|zsh|dash|ksh|fish)\b|\beval\b|\bxargs\b|\bawk\b/i;
 
-const INLINE_INTERPRETER_RE = /\b(?:node|tsx|python3?|ruby|perl)\b/;
+const INLINE_INTERPRETER_RE = /\b(?:node|tsx|python3?|ruby|perl)(?:\.exe)?\b/i;
 
 const INLINE_SCRIPT_MUTATION_RE =
   /(?:writeFile|appendFile|copyFile|createWriteStream|\b(?:openSync|writeSync|FileIO|child_process|execFile(?:Sync)?|execSync|spawn(?:Sync)?|subprocess\.|os\.system|os\.popen)\b|(?:io|codecs)\.open\s*\(|\b(?:cp|rm|rename|unlink|truncate|link|symlink)(?:Sync)?\s*\(|fs\.write|write_text|write_bytes|shutil\.(?:copy|move|rmtree)|os\.(?:remove|unlink|replace|rename|open)|File\.(?:write|open|delete|unlink|rename)|\.open\(\s*(?:mode\s*=\s*)?['"][^'"]*[wax+][^'"]*['"]|open\([^)]*,\s*(?:mode\s*=\s*)?['"][^'"]*(?:[wax+]|>>?)[^'"]*['"]|open\([^)]*['"]>>?)/;
 
 const RM_RECURSIVE_RE =
-  /\brm\b[^\n;|&]*(?:\s-[a-zA-Z]*[rR][a-zA-Z]*\b|\s--recursive\b)/;
+  /\brm(?:\.exe)?\b[^\n;|&]*(?:\s-[a-zA-Z]*[rR][a-zA-Z]*\b|\s--recursive\b)|\bRemove-Item\b[^\n;|&]*\s-(?:Recurse|r)\b/i;
 
 const RUBRIC_KEYS = [
   'functionalCompleteness',
@@ -491,14 +506,34 @@ function inspectGitAndDockerGuard(cmdNoComments, depth = 0) {
     }
     if (idx >= argv.length) continue;
 
-    const cmdBase = path.basename(argv[idx]).toLowerCase();
+    const cmdBase = normalizeCmdName(argv[idx]);
 
-    // Recurse into nested shell -c / eval arguments
+    // Recurse into nested shell -c / cmd /c / powershell -Command / eval arguments
     if (['sh', 'bash', 'zsh', 'dash', 'ksh', 'fish'].includes(cmdBase)) {
       for (let j = idx + 1; j < argv.length; j++) {
         if (/^-[a-zA-Z]*c[a-zA-Z]*$/.test(argv[j]) && j + 1 < argv.length) {
           const inner = inspectGitAndDockerGuard(stripShellComments(argv[j + 1]), depth + 1);
           if (inner) return inner;
+        }
+      }
+      continue;
+    }
+    if (cmdBase === 'cmd') {
+      for (let j = idx + 1; j < argv.length; j++) {
+        if (/^\/[ck]$/i.test(argv[j]) && j + 1 < argv.length) {
+          const inner = inspectGitAndDockerGuard(stripShellComments(argv.slice(j + 1).join(' ')), depth + 1);
+          if (inner) return inner;
+          break;
+        }
+      }
+      continue;
+    }
+    if (cmdBase === 'powershell' || cmdBase === 'pwsh') {
+      for (let j = idx + 1; j < argv.length; j++) {
+        if (/^-(?:c|command)$/i.test(argv[j]) && j + 1 < argv.length) {
+          const inner = inspectGitAndDockerGuard(stripShellComments(argv.slice(j + 1).join(' ')), depth + 1);
+          if (inner) return inner;
+          break;
         }
       }
       continue;
@@ -776,11 +811,29 @@ function analyzePerfAndDevCommand(cmdNoComments, depth = 0) {
     }
     if (idx >= argv.length) continue;
 
-    const cmdBase = path.basename(argv[idx]).toLowerCase();
+    const cmdBase = normalizeCmdName(argv[idx]);
     if (['sh', 'bash', 'zsh', 'dash', 'ksh', 'fish'].includes(cmdBase)) {
       for (let j = idx + 1; j < argv.length; j++) {
         if (/^-[a-zA-Z]*c[a-zA-Z]*$/.test(argv[j]) && j + 1 < argv.length) {
           mergeInner(analyzePerfAndDevCommand(stripShellComments(argv[j + 1]), depth + 1));
+        }
+      }
+      continue;
+    }
+    if (cmdBase === 'cmd') {
+      for (let j = idx + 1; j < argv.length; j++) {
+        if (/^\/[ck]$/i.test(argv[j]) && j + 1 < argv.length) {
+          mergeInner(analyzePerfAndDevCommand(stripShellComments(argv.slice(j + 1).join(' ')), depth + 1));
+          break;
+        }
+      }
+      continue;
+    }
+    if (cmdBase === 'powershell' || cmdBase === 'pwsh') {
+      for (let j = idx + 1; j < argv.length; j++) {
+        if (/^-(?:c|command)$/i.test(argv[j]) && j + 1 < argv.length) {
+          mergeInner(analyzePerfAndDevCommand(stripShellComments(argv.slice(j + 1).join(' ')), depth + 1));
+          break;
         }
       }
       continue;
@@ -977,7 +1030,7 @@ function extractBareRedirectionTargets(cmd, rootDir) {
 function extractRmTargets(cmd, rootDir) {
   const normalized = normalizeRootPrefixes(stripShellComments(cmd), rootDir);
   const targets = [...(normalized.match(REPO_PATH_TOKEN_RE) ?? [])];
-  for (const m of normalized.matchAll(/\brm\b([^\n;|&]+)/g)) {
+  for (const m of normalized.matchAll(/\b(?:rm(?:\.exe)?|Remove-Item)\b([^\n;|&]+)/gi)) {
     const parts = m[1].trim().split(/\s+/);
     for (const part of parts) {
       const cleaned = part.replace(/^['"]|['"]$/g, '').replace(/\/+$/, '');
@@ -1088,10 +1141,22 @@ function validateFeatureListMutation(rootDir, toolName, args) {
   let candidateRaw = null;
   if (toolName === 'write_file' && typeof args.Content === 'string') {
     candidateRaw = args.Content;
-  } else if (toolName === 'edit_file' && typeof args.Replacement === 'string') {
+  } else if (toolName === 'edit_file') {
     const featurePath = path.join(rootDir, 'feature_list.json');
-    if (fs.existsSync(featurePath) && typeof args.Target === 'string') {
-      candidateRaw = fs.readFileSync(featurePath, 'utf8').replaceAll(args.Target, args.Replacement);
+    if (fs.existsSync(featurePath)) {
+      const originalRaw = fs.readFileSync(featurePath, 'utf8');
+      if (typeof args.Target === 'string' && typeof args.Replacement === 'string') {
+        candidateRaw = originalRaw.replaceAll(args.Target, args.Replacement);
+      } else if (Array.isArray(args.Edits)) {
+        let updated = originalRaw;
+        for (const edit of args.Edits) {
+          if (typeof edit?.Target !== 'string' || typeof edit?.Replacement !== 'string') {
+            return 'Harness Lock: Malformed Edits entry on feature_list.json; provide valid Target and Replacement strings.';
+          }
+          updated = updated.replaceAll(edit.Target, edit.Replacement);
+        }
+        candidateRaw = updated;
+      }
     }
   }
   if (candidateRaw === null) return null;
@@ -1316,7 +1381,7 @@ function recordTokenUsage(rootDir, payload) {
 export function evaluateHookEvent(payload, options = {}) {
   const defaultRoot = path.resolve(import.meta.dirname, '..');
   const rootDir = options.rootDir || payload?.cwd || defaultRoot;
-  const validateHarnessFn = options.validateHarnessFn || validateHarness;
+  const validateHarnessFn = options.validateHarnessFn || null;
   const event = payload?.hookEventName;
   const finish = (res) => recordHookTelemetry(rootDir, event, payload, res, options);
   const convKey = String(payload?.conversationId ?? 'default');
@@ -1544,7 +1609,8 @@ export function evaluateHookEvent(payload, options = {}) {
     if (payload?.continuationActive || payload?.terminationReason !== 'NO_TOOL_CALL') {
       return { decision: '' };
     }
-    const errors = validateHarnessFn(rootDir);
+    const validator = validateHarnessFn || loadValidateHarnessSync();
+    const errors = validator(rootDir);
     if (errors.length > 0) {
       return finish({
         decision: 'continue',
@@ -1600,6 +1666,17 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   } catch {
     payload = {};
   }
-  const response = evaluateHookEvent(payload);
+  const hookOptions = {};
+  if (payload?.hookEventName === 'Stop') {
+    try {
+      const harnessMod = await import('./check-harness.mjs');
+      hookOptions.validateHarnessFn = harnessMod.validateHarness;
+    } catch (err) {
+      hookOptions.validateHarnessFn = () => [
+        `Harness validator unavailable (${err?.code || err?.message || 'unknown error'}); run npm install`,
+      ];
+    }
+  }
+  const response = evaluateHookEvent(payload, hookOptions);
   process.stdout.write(`${JSON.stringify(response)}\n`);
 }

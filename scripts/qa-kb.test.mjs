@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { pathToFileURL } from 'node:url';
 
 const ROOT_DIR = path.resolve(import.meta.dirname, '..');
 const META_CLI_PATH = path.join(
@@ -31,7 +32,7 @@ function countLines(raw) {
 }
 
 test('qa-kb passes validatePack, enforces line budgets, and maintains byte-identical kb-cli.mjs parity', async () => {
-  const { validatePack, retrieveGuides } = await import(META_CLI_PATH);
+  const { validatePack, retrieveGuides } = await import(pathToFileURL(META_CLI_PATH).href);
 
   assert.equal(fs.existsSync(QA_KB_DIR), true, 'Expected .agents/skills/qa-kb directory to exist');
   assert.equal(fs.existsSync(QA_CLI_PATH), true, 'Expected .agents/skills/qa-kb/scripts/kb-cli.mjs to exist');
@@ -77,7 +78,7 @@ test('qa-kb passes validatePack, enforces line budgets, and maintains byte-ident
 });
 
 test('searchGuides ranks each of the 4 qa-kb guides in top 2 for natural 2-5 word action queries', async () => {
-  const { searchGuides } = await import(META_CLI_PATH);
+  const { searchGuides } = await import(pathToFileURL(META_CLI_PATH).href);
 
   const queryPairs = [
     ['testing trophy real database', 'testing-trophy-and-high-signal-assertions'],
@@ -97,7 +98,7 @@ test('searchGuides ranks each of the 4 qa-kb guides in top 2 for natural 2-5 wor
 });
 
 test('scanTarget catches playwright-one-shot-isvisible and hardcoded-test-sleep with non-empty keepWhen and dropWhen', async (t) => {
-  const { scanTarget } = await import(META_CLI_PATH);
+  const { scanTarget } = await import(pathToFileURL(META_CLI_PATH).href);
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'qa-kb-scan-test-'));
   t.after(() => fs.rmSync(tmpDir, { recursive: true, force: true }));
 

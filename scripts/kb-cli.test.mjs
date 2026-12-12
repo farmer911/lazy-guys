@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { pathToFileURL } from 'node:url';
 
 const ROOT_DIR = path.resolve(import.meta.dirname, '..');
 const CLI_PATH = path.join(
@@ -35,7 +36,7 @@ function writeGuide(kbDir, relSubPath, frontmatter, body) {
 }
 
 test('init scaffolds a valid standard Knowledge Pack that passes validate immediately', async () => {
-  const { initPack, validatePack } = await import(CLI_PATH);
+  const { initPack, validatePack } = await import(pathToFileURL(CLI_PATH).href);
   const tmp = makeTempDir();
   const packDir = path.join(tmp, 'acme-guidance');
 
@@ -94,7 +95,7 @@ test('init --standalone-plugin scaffolds multi-agent plugin manifests and self-c
 });
 
 test('search ranks action-oriented queries with field-boosted BM25 and camelCase/kebab splitting', async () => {
-  const { initPack, searchGuides } = await import(CLI_PATH);
+  const { initPack, searchGuides } = await import(pathToFileURL(CLI_PATH).href);
   const tmp = makeTempDir();
   const packDir = path.join(tmp, 'search-kb');
   initPack(packDir, { name: 'search-kb' });
@@ -139,7 +140,7 @@ test('search ranks action-oriented queries with field-boosted BM25 and camelCase
 });
 
 test('retrieve enforces .kbrc.json experimental/volatile gates and spills >9.5KB output to a temp file', async () => {
-  const { initPack, retrieveGuides } = await import(CLI_PATH);
+  const { initPack, retrieveGuides } = await import(pathToFileURL(CLI_PATH).href);
   const tmp = makeTempDir();
   const packDir = path.join(tmp, 'retrieve-kb');
   initPack(packDir, { name: 'retrieve-kb' });
@@ -193,7 +194,7 @@ test('retrieve enforces .kbrc.json experimental/volatile gates and spills >9.5KB
 });
 
 test('scan detects multiline and line-scoped legacy patterns with keepWhen/dropWhen while skipping excluded lines and node_modules', async () => {
-  const { initPack, scanTarget } = await import(CLI_PATH);
+  const { initPack, scanTarget } = await import(pathToFileURL(CLI_PATH).href);
   const tmp = makeTempDir();
   const packDir = path.join(tmp, 'scan-kb');
   const appDir = path.join(tmp, 'sample-app');
@@ -294,7 +295,7 @@ test('scan detects multiline and line-scoped legacy patterns with keepWhen/dropW
 });
 
 test('validate catches bloated router SKILL.md, missing DO/DONT, orphan guides, and invalid scanner rules', async () => {
-  const { initPack, validatePack } = await import(CLI_PATH);
+  const { initPack, validatePack } = await import(pathToFileURL(CLI_PATH).href);
   const tmp = makeTempDir();
   const packDir = path.join(tmp, 'broken-kb');
   initPack(packDir, { name: 'broken-kb' });
@@ -343,7 +344,7 @@ test('validate catches bloated router SKILL.md, missing DO/DONT, orphan guides, 
 });
 
 test('dogfooded modern-fullstack-guidance pack passes validatePack and maintains byte-identical kb-cli.mjs parity', async () => {
-  const { validatePack } = await import(CLI_PATH);
+  const { validatePack } = await import(pathToFileURL(CLI_PATH).href);
   const dogfoodDir = path.join(ROOT_DIR, '.agents', 'skills', 'modern-fullstack-guidance');
   assert.deepEqual(validatePack(dogfoodDir), []);
 

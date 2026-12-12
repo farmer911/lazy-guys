@@ -2,13 +2,19 @@
 
 ## Current State
 
-**Last Updated:** 2026-11-28 01:24
+**Last Updated:** 2026-12-05 18:55
 **Active Feature:** `feat-001` — 1-to-1 Electric Cobalt Studio Stitch UI & Zero-Fake Data Fidelity (`ready-for-eval`)
 **Approved Design Ground Truth:** Stitch `Portfolio Demo 01 — Electric Cobalt Studio` (`projects/15082605221977705976`, 35 screens)
 
 ## Status
 
 ### What's Done
+
+- [x] **Cross-Platform (Windows + macOS/Linux) Harness Hardening & Self-Contained Skills:**
+  - Added `.agents/skills/test-driven-development/SKILL.md` and `.agents/skills/writing-skills/SKILL.md`, registered both in `.agents/skills/using-superpowers/SKILL.md`, and added a mechanical ghost-skill reference gate in `scripts/check-harness.mjs`.
+  - Fixed `PreToolUse` `edit_file` multi-edit (`args.Edits`) bypass on `feature_list.json`, removed top-level static `check-harness.mjs`/`vite` import deadlock from `scripts/agent-hooks.mjs`, and added Windows `.exe` / PowerShell (`Remove-Item`, `Set-Content`, `Out-File`, `cmd /c`, `powershell -c`) guards.
+  - Added cross-platform `scripts/run-python-tests.mjs` (`npm run test:py`) and `scripts/init.mjs` (`npm run init`), fixed Windows `pathToFileURL()` ESM imports across `scripts/*-kb.test.mjs` & `scripts/kb-cli.test.mjs`, fixed `apps/api/package.json` `build` script (`rm -rf` -> Node `fs.rmSync`), guarded POSIX-only `chmod +x` checks on `win32`, and made `.agents/workflows/graph_core.py` `run_mechanical_gate` cross-platform.
+  - Installed Windows global AI tools (`uv`, Python 3.13, `graphifyy` + global skill, `headroom-ai[all,mcp]` + `~/.gemini/config/mcp_config.json`, `caveman` global skills).
 
 - [x] **Exact Stitch Tokens & Typography (`designs/design-tokens.json`, `apps/web/index.html`, `apps/web/src/index.css`):** Applied Stitch Light (`#f8f5ff` surface, `#ffffff` surface-lowest, `#f1efff` surface-low, `#e7e6ff` surface-container, `#282b51` on-surface, `#555881` on-surface-variant, `#0050d4` primary) and Dark (`#0b1120` 24px blueprint grid, `#111827` / `#1e293b`, `#3b82f6` primary) palettes with `Space Grotesk`, `Inter`, `Public Sans`, and `JetBrains Mono`.
 - [x] **Zero-Fake Data Cleanup (`db/seed.sql`, `apps/web/src/App.tsx`, `ContactPage.tsx`, `ContactForm.tsx`):** Removed fake seeded `analytics_daily_metrics` rows in `db/seed.sql`, removed hardcoded `fallbackProfile` in `App.tsx` (replaced with loading skeletons & recoverable Retry error card), removed hardcoded fake meeting slots and salary brackets.

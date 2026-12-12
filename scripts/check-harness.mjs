@@ -1,8 +1,21 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseSync } from 'vite';
+
+let cachedParseSync;
+function getViteParseSync() {
+  if (cachedParseSync !== undefined) return cachedParseSync;
+  try {
+    const req = createRequire(import.meta.url);
+    const viteMod = req('vite');
+    cachedParseSync = typeof viteMod?.parseSync === 'function' ? viteMod.parseSync : null;
+  } catch {
+    cachedParseSync = null;
+  }
+  return cachedParseSync;
+}
 
 const REQUIRED_FILES = [
   'AGENTS.md',
@@ -195,9 +208,11 @@ function validateHooks(rootDir, errors, hasGitRepo) {
   for (const [rel, requiredCmds] of Object.entries(GIT_HOOK_REQUIRED_COMMANDS)) {
     const full = path.join(rootDir, rel);
     if (!fs.existsSync(full)) continue;
-    const mode = fs.statSync(full).mode;
-    if ((mode & 0o111) === 0) {
-      errors.push(`${rel} must be executable (chmod +x)`);
+    if (process.platform !== 'win32') {
+      const mode = fs.statSync(full).mode;
+      if ((mode & 0o111) === 0) {
+        errors.push(`${rel} must be executable (chmod +x)`);
+      }
     }
     const activeLines = stripHashComments(fs.readFileSync(full, 'utf8')).split(/\r?\n/);
     const earlyExitIdx = activeLines.findIndex((line) => /^\s*exit\s+0\b/.test(line));
@@ -379,6 +394,11 @@ function validateCodeHygiene(rootDir, errors) {
       }
     }
 
+    const parseSync = getViteParseSync();
+    if (!parseSync) {
+      errors.push(`${rel}: AST verification skipped because "vite" is not installed (run npm install)`);
+      continue;
+    }
     const parsed = parseSync(rel, raw);
     if (Array.isArray(parsed.errors) && parsed.errors.length > 0) {
       errors.push(`${rel}: syntax error prevented AST verification (${parsed.errors[0].message})`);
@@ -454,6 +474,11 @@ function validateFrontendArrowFunctions(rootDir, errors) {
     if (TEST_FILE_RE.test(rel)) continue;
 
     const raw = fs.readFileSync(srcPath, 'utf8');
+    const parseSync = getViteParseSync();
+    if (!parseSync) {
+      errors.push(`${rel}: AST verification skipped because "vite" is not installed (run npm install)`);
+      continue;
+    }
     const parsed = parseSync(rel, raw);
     if (Array.isArray(parsed.errors) && parsed.errors.length > 0) {
       errors.push(`${rel}: syntax error prevented AST verification (${parsed.errors[0].message})`);
@@ -494,8 +519,8 @@ function validateFrontendArrowFunctions(rootDir, errors) {
 
 function validateEvaluationFile(rootDir, feat, errors, hasGitRepo) {
   const featId = feat.id;
-  const relPath = path.join('evaluations', `${featId}.json`);
-  const evalPath = path.join(rootDir, relPath);
+  const relPath = `evaluations/${featId}.json`;
+  const evalPath = path.join(rootDir, 'evaluations', `${featId}.json`);
   if (!fs.existsSync(evalPath)) {
     errors.push(`Feature ${featId} is marked done without ${relPath.replace(/\\/g, '/')}`);
     return;
@@ -816,9 +841,35 @@ function validateSkillsIntegrity(rootDir, errors) {
     if (/\.(?:c?js|mjs|md|html|json|txt)$/i.test(relPath)) {
       continue;
     }
-    const mode = fs.statSync(anySkillFile).mode;
-    if ((mode & 0o111) === 0) {
-      errors.push(`${relPath} must be executable (chmod +x)`);
+    if (process.platform !== 'win32') {
+      const mode = fs.statSync(anySkillFile).mode;
+      if ((mode & 0o111) === 0) {
+        errors.push(`${relPath} must be executable (chmod +x)`);
+      }
+    }
+  }
+
+  const installedSkills = new Set();
+  if (fs.existsSync(skillsRoot)) {
+    for (const entry of fs.readdirSync(skillsRoot, { withFileTypes: true })) {
+      if (entry.isDirectory() && fs.existsSync(path.join(skillsRoot, entry.name, 'SKILL.md'))) {
+        installedSkills.add(entry.name);
+      }
+    }
+  }
+
+  for (const skillFile of walkFiles(skillsRoot, (name) => name === 'SKILL.md')) {
+    const raw = fs.readFileSync(skillFile, 'utf8');
+    const relSkill = path.relative(rootDir, skillFile).replace(/\\/g, '/');
+    const withoutCodeBlocks = raw.replace(/```[\s\S]*?```/g, '');
+    const SKILL_DIRECTIVE_RE = /\b(?:load|invoke|use)\s+`([a-z0-9]+(?:-[a-z0-9]+)+)`/gi;
+    for (const dirMatch of withoutCodeBlocks.matchAll(SKILL_DIRECTIVE_RE)) {
+      const targetSkill = dirMatch[1];
+      if (!installedSkills.has(targetSkill)) {
+        errors.push(
+          `${relSkill} references missing skill "${targetSkill}" (not found in .agents/skills/)`
+        );
+      }
     }
   }
 
@@ -889,7 +940,9 @@ function validateSkillsIntegrity(rootDir, errors) {
   for (const cfgFile of walkFiles(rootDir, (name) => CONFIG_RE.test(name))) {
     const raw = fs.readFileSync(cfgFile, 'utf8');
     if (/\b__dirname\b/.test(raw)) {
-      errors.push(`${path.relative(rootDir, cfgFile)} uses __dirname; use import.meta.dirname instead`);
+      errors.push(
+        `${path.relative(rootDir, cfgFile).replace(/\\/g, '/')} uses __dirname; use import.meta.dirname instead`
+      );
     }
   }
 

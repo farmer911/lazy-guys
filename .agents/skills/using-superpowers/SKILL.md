@@ -18,10 +18,12 @@ Pick **one** mode — never stack both ceremonies on the same task:
    - Ambiguous new feature/design → `brainstorming` → `writing-plans` → `executing-plans`
    - Isolated branch/worktree setup → `using-git-worktrees`
    - Clear multi-file coding/config task (`>= 2` files or gates) → `task-guardrail`
+   - Any behavior change or bugfix requiring strict RED → GREEN → REFACTOR discipline → `test-driven-development`
    - Bug or test failure → `systematic-debugging`
    - Optional static git-diff review mid-branch → `requesting-code-review`
    - Audit / re-check / grade harness, skills, or architecture → `adversarial-audit`
    - User correction, reviewer bypass finding, or recurring bug → `self-evolve`
+   - Authoring or hardening a process/discipline skill via TDD-for-skills → `writing-skills`
    - Design, author, audit, or package domain knowledge bases / reference packs for agents → `authoring-agent-knowledge`
    - Modern HTML/CSS/Dialog UI, accessible IME forms, modern JS APIs, or PostgreSQL UTC calendar dates → `modern-fullstack-guidance`
    - Frontend React `useEffect` boundaries, 2-tier component granularity, anti-props-drilling, `interface` vs `type`, or Zod + React Hook Form patterns → `fe-kb`

@@ -256,16 +256,18 @@ class GraphCoreTests(unittest.IsolatedAsyncioTestCase):
             return res
 
         with mock.patch("graph_core.subprocess.run", side_effect=fake_run):
+            expected_init = ["node", "scripts/init.mjs"] if os.name == "nt" else ["./init.sh"]
+            expected_e2e = ["npm.cmd", "run", "test:e2e"] if os.name == "nt" else ["npm", "run", "test:e2e"]
             gate = run_mechanical_gate("/repo")
             self.assertTrue(gate["ok"])
             self.assertEqual(
-                executed, [(["./init.sh"], 600), (["npm", "run", "test:e2e"], 600)]
+                executed, [(expected_init, 600), (expected_e2e, 600)]
             )
 
             executed.clear()
             gate_init_only = run_mechanical_gate("/repo", include_e2e=False)
             self.assertTrue(gate_init_only["ok"])
-            self.assertEqual(executed, [(["./init.sh"], 600)])
+            self.assertEqual(executed, [(expected_init, 600)])
 
     def test_build_bugfix_qa_prompt_prevents_orphan_evaluations_file_without_feature_id(self):
         standalone = build_bugfix_qa_prompt(

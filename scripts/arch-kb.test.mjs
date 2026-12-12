@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { pathToFileURL } from 'node:url';
 
 const ROOT_DIR = path.resolve(import.meta.dirname, '..');
 const META_CLI_PATH = path.join(
@@ -51,7 +52,7 @@ function countLines(raw) {
 }
 
 test('arch-kb passes validatePack, enforces line budgets, and keeps byte-identical kb-cli.mjs parity', async () => {
-  const { validatePack } = await import(META_CLI_PATH);
+  const { validatePack } = await import(pathToFileURL(META_CLI_PATH).href);
 
   assert.equal(fs.existsSync(ARCH_KB_DIR), true, 'Expected .agents/skills/arch-kb to exist');
   assert.equal(fs.existsSync(ARCH_CLI_PATH), true, 'Expected .agents/skills/arch-kb/scripts/kb-cli.mjs to exist');
@@ -79,7 +80,7 @@ test('arch-kb passes validatePack, enforces line budgets, and keeps byte-identic
 });
 
 test('arch-kb searchGuides ranks all 4 guides in top 2 for natural action queries and retrieves cleanly', async () => {
-  const { searchGuides, retrieveGuides } = await import(ARCH_CLI_PATH);
+  const { searchGuides, retrieveGuides } = await import(pathToFileURL(ARCH_CLI_PATH).href);
 
   for (const { id, query } of EXPECTED_GUIDES) {
     const hits = searchGuides(ARCH_KB_DIR, query, { limit: 5 });
@@ -111,7 +112,7 @@ test('arch-kb searchGuides ranks all 4 guides in top 2 for natural action querie
 });
 
 test('arch-kb scanTarget catches concurrently-in-transaction-sql and in-memory-route-state-map with keepWhen/dropWhen', async () => {
-  const { scanTarget } = await import(ARCH_CLI_PATH);
+  const { scanTarget } = await import(pathToFileURL(ARCH_CLI_PATH).href);
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'arch-kb-scan-'));
 
   fs.mkdirSync(path.join(tmpDir, 'db'), { recursive: true });

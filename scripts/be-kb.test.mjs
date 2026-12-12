@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { pathToFileURL } from 'node:url';
 
 const ROOT_DIR = path.resolve(import.meta.dirname, '..');
 const META_CLI_PATH = path.join(
@@ -27,7 +28,7 @@ function makeTempDir(prefix = 'be-kb-test-') {
 }
 
 test('be-kb passes validatePack, enforces line/hygiene budgets, and matches meta kb-cli.mjs byte-for-byte', async () => {
-  const { validatePack } = await import(META_CLI_PATH);
+  const { validatePack } = await import(pathToFileURL(META_CLI_PATH).href);
 
   assert.equal(fs.existsSync(BE_KB_DIR), true, 'Expected .agents/skills/be-kb directory to exist');
   assert.equal(fs.existsSync(BE_KB_CLI_PATH), true, 'Expected .agents/skills/be-kb/scripts/kb-cli.mjs to exist');
@@ -69,7 +70,7 @@ test('be-kb passes validatePack, enforces line/hygiene budgets, and matches meta
 });
 
 test('searchGuides ranks all 4 backend guides in top 2 for natural 2-5 word action queries', async () => {
-  const { searchGuides, retrieveGuides } = await import(META_CLI_PATH);
+  const { searchGuides, retrieveGuides } = await import(pathToFileURL(META_CLI_PATH).href);
 
   const queryExpectations = [
     ['eliminate n plus 1 query', 'query-optimization-and-eliminating-n-plus-1'],
@@ -92,7 +93,7 @@ test('searchGuides ranks all 4 backend guides in top 2 for natural 2-5 word acti
 });
 
 test('scanTarget detects pool-query-begin-bug and await-query-in-loop with non-empty keepWhen/dropWhen', async () => {
-  const { scanTarget } = await import(META_CLI_PATH);
+  const { scanTarget } = await import(pathToFileURL(META_CLI_PATH).href);
   const tmpApp = makeTempDir('be-kb-scan-fixture-');
   const routesDir = path.join(tmpApp, 'src', 'routes');
   fs.mkdirSync(routesDir, { recursive: true });

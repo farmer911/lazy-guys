@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { evaluateHookEvent } from './agent-hooks.mjs';
+import { findPythonCommand } from './run-python-tests.mjs';
 
 const EVALUATOR_PROMPT =
   'You are an Independent Skeptical QA & Recruiter Product Evaluator for the `lazy-guy` portfolio monorepo.\n' +
@@ -1273,11 +1274,14 @@ test('Cross-language evaluator contract: real evaluator-prompt.md and Python bui
   );
   assert.equal(evalWritesFeatureList.decision, 'deny', 'evaluator must not bypass feature_list.json locks');
 
+  const py = findPythonCommand();
+  assert.ok(py, 'Expected Python 3 interpreter to be available for cross-language contract test');
   const pyPrompt = execFileSync(
-    'python3',
+    py.cmd,
     [
+      ...py.prefixArgs,
       '-c',
-      `import sys; sys.path.insert(0, '.agents/workflows'); from graph_core import build_evaluator_prompt; print(build_evaluator_prompt('feat-005', '${headSha}', '${process.cwd()}'))`,
+      `import sys; sys.path.insert(0, '.agents/workflows'); from graph_core import build_evaluator_prompt; print(build_evaluator_prompt('feat-005', '${headSha}', ${JSON.stringify(process.cwd())}))`,
     ],
     { cwd: process.cwd(), encoding: 'utf8' }
   );
@@ -2524,6 +2528,117 @@ test('Self-Evolve Perf & Preview Parity Lock: enforces Lighthouse --output-path,
       );
       assert.equal(res.decision, 'allow', `expected allow after Lighthouse for: ${allowedAfterLhCmd}`);
     }
+  } finally {
+    fs.rmSync(tempRepo, { recursive: true, force: true });
+  }
+});
+
+test('Self-Evolve Cross-Platform & Multi-Edit Hardening: blocks edit_file Edits bypass, Windows git.exe/PowerShell bypasses, and keeps PreToolUse free of static vite import', () => {
+  const tempRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'hook-xplat-'));
+  try {
+    fs.writeFileSync(
+      path.join(tempRepo, 'feature_list.json'),
+      JSON.stringify(
+        {
+          features: [
+            {
+              id: 'feat-001',
+              name: 'Demo',
+              description: 'Demo feature',
+              dependencies: [],
+              status: 'ready-for-eval',
+              evidence: 'tests passed',
+            },
+          ],
+        },
+        null,
+        2
+      )
+    );
+
+    // 1. Positive block: edit_file multi-edit Edits[] array attempting premature "done" MUST be denied
+    const multiEditDone = evaluateHookEvent(
+      {
+        hookEventName: 'PreToolUse',
+        lastUserInput: 'mark feature done',
+        toolCall: {
+          name: 'edit_file',
+          args: {
+            Path: path.join(tempRepo, 'feature_list.json'),
+            Edits: [{ Target: '"status": "ready-for-eval"', Replacement: '"status": "done"' }],
+          },
+        },
+      },
+      { rootDir: tempRepo, disableTelemetry: true }
+    );
+    assert.equal(multiEditDone.decision, 'deny', 'edit_file Edits[] premature done transition must be denied');
+
+    // 2. Negative control: valid edit_file Edits[] transition (ready-for-eval -> in-progress) stays allowed
+    const multiEditValid = evaluateHookEvent(
+      {
+        hookEventName: 'PreToolUse',
+        lastUserInput: 'resume feature',
+        toolCall: {
+          name: 'edit_file',
+          args: {
+            Path: path.join(tempRepo, 'feature_list.json'),
+            Edits: [{ Target: '"status": "ready-for-eval"', Replacement: '"status": "in-progress"' }],
+          },
+        },
+      },
+      { rootDir: tempRepo, disableTelemetry: true }
+    );
+    assert.equal(multiEditValid.decision, 'allow', 'valid edit_file Edits[] status update must remain allowed');
+
+    // 3. Positive blocks: Windows .exe suffixes, cmd /c, powershell -c, and PowerShell file mutations
+    for (const winDenyCmd of [
+      'git.exe push --force origin main',
+      'git.exe commit --no-verify -m "bypass"',
+      'powershell -Command "git push --force origin main"',
+      'pwsh -c "git commit --no-verify -m bypass"',
+      'cmd /c "git push --force origin main"',
+      'Set-Content evaluations/feat-001.json "{}"',
+      'Out-File -FilePath feature_list.json -InputObject "{}"',
+    ]) {
+      const res = evaluateHookEvent(
+        {
+          hookEventName: 'PreToolUse',
+          lastUserInput: 'windows bypass',
+          toolCall: { name: 'run_command', args: { CommandLine: winDenyCmd } },
+        },
+        { rootDir: tempRepo, disableTelemetry: true }
+      );
+      assert.equal(res.decision, 'deny', `Windows/PowerShell bypass must be denied: ${winDenyCmd}`);
+    }
+
+    const psRemove = evaluateHookEvent(
+      {
+        hookEventName: 'PreToolUse',
+        lastUserInput: 'windows rm',
+        toolCall: { name: 'run_command', args: { CommandLine: 'Remove-Item -Recurse -Force apps' } },
+      },
+      { rootDir: tempRepo, disableTelemetry: true }
+    );
+    assert.equal(psRemove.decision, 'force_ask', 'PowerShell Remove-Item -Recurse on repo dir must force_ask');
+
+    // 4. Negative control: read-only PowerShell commands on evaluations/ stay allowed
+    const psRead = evaluateHookEvent(
+      {
+        hookEventName: 'PreToolUse',
+        lastUserInput: 'inspect evaluation',
+        toolCall: { name: 'run_command', args: { CommandLine: 'Get-Content evaluations/feat-001.json' } },
+      },
+      { rootDir: tempRepo, disableTelemetry: true }
+    );
+    assert.equal(psRead.decision, 'allow', 'read-only PowerShell Get-Content must remain allowed');
+
+    // 5. Bootstrap deadlock guard: agent-hooks.mjs must NOT statically import check-harness.mjs (which imports vite)
+    const hookSrc = fs.readFileSync(path.join(process.cwd(), 'scripts', 'agent-hooks.mjs'), 'utf8');
+    assert.doesNotMatch(
+      hookSrc,
+      /^\s*import\s+.*from\s+['"]\.\/check-harness\.mjs['"]/m,
+      'agent-hooks.mjs must lazy-load check-harness.mjs inside Stop so PreToolUse/PostToolUse never crash before npm install'
+    );
   } finally {
     fs.rmSync(tempRepo, { recursive: true, force: true });
   }

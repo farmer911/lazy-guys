@@ -7,13 +7,15 @@
     "apps/e2e"
   ],
   "scripts": {
+    "init": "node scripts/init.mjs",
     "dev:api": "npm run dev --workspace=apps/api",
     "dev:web": "npm run dev --workspace=apps/web",
     "preview:web": "npm run build --workspace=apps/web && npm run preview --workspace=apps/web -- --port 5173 --strictPort",
     "build": "npm run build --workspace=apps/api && npm run build --workspace=apps/web",
     "check:harness": "node scripts/check-harness.mjs",
     "stats:tokens": "node scripts/token-stats.mjs",
-    "test:unit": "node --test scripts/*.test.mjs && PYTHONPATH=.agents/workflows python3 -m unittest discover -s .agents/workflows -p \"test_*.py\" && npm run test --workspace=apps/api && npm run test --workspace=apps/web",
+    "test:py": "node scripts/run-python-tests.mjs",
+    "test:unit": "node --test scripts/*.test.mjs && npm run test:py && npm run test --workspace=apps/api && npm run test --workspace=apps/web",
     "test:e2e": "npm run test --workspace=apps/e2e",
     "typecheck": "npm run typecheck --workspace=apps/api && npm run typecheck --workspace=apps/web && npm run typecheck --workspace=apps/e2e"
   }

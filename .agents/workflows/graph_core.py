@@ -524,14 +524,21 @@ def _coerce_output_text(value) -> str:
     return str(value)
 
 
+def _mechanical_gate_commands() -> tuple[list[str], list[str]]:
+    if os.name == "nt":
+        return (["node", "scripts/init.mjs"], ["npm.cmd", "run", "test:e2e"])
+    return (["./init.sh"], ["npm", "run", "test:e2e"])
+
+
 def run_mechanical_gate(
     cwd: str,
     include_e2e: bool = True,
     timeout_seconds: int = DEFAULT_GATE_TIMEOUT_SECONDS,
 ) -> dict:
+    init_cmd, e2e_cmd = _mechanical_gate_commands()
     try:
         init_proc = subprocess.run(
-            ["./init.sh"],
+            init_cmd,
             cwd=cwd,
             capture_output=True,
             text=True,
@@ -544,7 +551,7 @@ def run_mechanical_gate(
             "ok": False,
             "exitCode": 124,
             "timedOut": True,
-            "outputTail": f"[timeout after {timeout_seconds}s running ./init.sh]\n{partial}"[-4000:],
+            "outputTail": f"[timeout after {timeout_seconds}s running {' '.join(init_cmd)}]\n{partial}"[-4000:],
         }
 
     combined_out = init_proc.stdout + "\n" + init_proc.stderr
@@ -558,7 +565,7 @@ def run_mechanical_gate(
 
     try:
         e2e_proc = subprocess.run(
-            ["npm", "run", "test:e2e"],
+            e2e_cmd,
             cwd=cwd,
             capture_output=True,
             text=True,
@@ -572,7 +579,7 @@ def run_mechanical_gate(
             "exitCode": 124,
             "timedOut": True,
             "outputTail": (
-                f"{combined_out}\n[timeout after {timeout_seconds}s running npm run test:e2e]\n{partial}"
+                f"{combined_out}\n[timeout after {timeout_seconds}s running {' '.join(e2e_cmd)}]\n{partial}"
             )[-4000:],
         }
 
