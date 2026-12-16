@@ -562,6 +562,111 @@ class GraphCoreTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("load_workflow_checkpoint", pi_src)
         self.assertIn("commonpath", fd_src)
 
+    def test_cluster4_pre_flight_init_schema_scoped_staging_and_stale_fail_eval_cleanup(self):
+        import json
+        import subprocess
+        import tempfile
+        from graph_core import (
+            TECH_LEAD_INIT_SCHEMA,
+            assert_feature_ready_to_start,
+            stage_ready_for_eval_and_commit,
+            validate_agent_output,
+        )
+
+        # 1. TECH_LEAD_INIT_SCHEMA validates multi-feature project_init output and rejects empty lists
+        valid_init = validate_agent_output(
+            {
+                "schemaPath": "db/schema.sql",
+                "contractPaths": ["specs/contracts/portfolio.ts"],
+                "featureIds": ["feat-001", "feat-002"],
+                "notes": "Initialized contracts",
+            },
+            TECH_LEAD_INIT_SCHEMA,
+            "tech-lead-init",
+        )
+        self.assertEqual(valid_init["featureIds"], ["feat-001", "feat-002"])
+        with self.assertRaises(ValueError):
+            validate_agent_output(
+                {"schemaPath": "db/schema.sql", "contractPaths": [], "featureIds": ["feat-001"]},
+                TECH_LEAD_INIT_SCHEMA,
+                "tech-lead-init",
+            )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            fl_path = os.path.join(tmp, "feature_list.json")
+            with open(fl_path, "w", encoding="utf-8") as h:
+                json.dump(
+                    {
+                        "features": [
+                            {"id": "feat-001", "status": "in-progress", "dependencies": []},
+                            {"id": "feat-002", "status": "not-started", "dependencies": ["feat-001"]},
+                            {"id": "feat-003", "status": "done", "dependencies": []},
+                        ]
+                    },
+                    h,
+                )
+
+            # Active target feature is allowed to continue/resume
+            feat1 = assert_feature_ready_to_start(tmp, "feat-001")
+            self.assertEqual(feat1["id"], "feat-001")
+
+            # Another feature active ("One feature at a time") or unmet dependency -> ValueError
+            with self.assertRaises(ValueError):
+                assert_feature_ready_to_start(tmp, "feat-002")
+
+            # Already done feature -> ValueError
+            with self.assertRaises(ValueError):
+                assert_feature_ready_to_start(tmp, "feat-003")
+
+            # Unknown feature -> ValueError
+            with self.assertRaises(ValueError):
+                assert_feature_ready_to_start(tmp, "feat-999")
+
+            # 2. Scoped staging + stale FAIL evaluation cleanup (never commits untracked scratch or FAIL eval)
+            subprocess.run(["git", "init", "-b", "main"], cwd=tmp, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            subprocess.run(["git", "config", "user.email", "t@e.com"], cwd=tmp, check=True)
+            subprocess.run(["git", "config", "user.name", "T"], cwd=tmp, check=True)
+            os.makedirs(os.path.join(tmp, "apps/api/src"), exist_ok=True)
+            os.makedirs(os.path.join(tmp, "evaluations"), exist_ok=True)
+            with open(os.path.join(tmp, "apps/api/src/app.ts"), "w", encoding="utf-8") as h:
+                h.write("export const v = 1;\n")
+            subprocess.run(["git", "add", "feature_list.json", "apps/api/src/app.ts"], cwd=tmp, check=True)
+            subprocess.run(["git", "commit", "-m", "init"], cwd=tmp, check=True, stdout=subprocess.DEVNULL)
+
+            # Simulate QA Pass #1 leaving a stale FAIL evaluation + unrelated scratch file at root
+            stale_eval = os.path.join(tmp, "evaluations", "feat-001.json")
+            with open(stale_eval, "w", encoding="utf-8") as h:
+                json.dump({"featureId": "feat-001", "verdict": "FAIL", "blockingIssues": ["bug"]}, h)
+            scratch_file = os.path.join(tmp, "local-notes.tmp")
+            with open(scratch_file, "w", encoding="utf-8") as h:
+                h.write("do not commit me\n")
+            with open(os.path.join(tmp, "apps/api/src/app.ts"), "w", encoding="utf-8") as h:
+                h.write("export const v = 2;\n")
+
+            sha = stage_ready_for_eval_and_commit(tmp, "feat-001", "Pass #2 staged")
+            self.assertTrue(len(sha) >= 7)
+            self.assertFalse(os.path.exists(stale_eval), "Stale FAIL evaluation must be cleaned before re-staging")
+            self.assertTrue(os.path.exists(scratch_file), "Untracked scratch file must not be deleted")
+
+            committed_files = subprocess.check_output(
+                ["git", "show", "--name-only", "--pretty=format:", "HEAD"], cwd=tmp, text=True
+            ).splitlines()
+            self.assertIn("apps/api/src/app.ts", committed_files)
+            self.assertIn("feature_list.json", committed_files)
+            self.assertNotIn("local-notes.tmp", committed_files)
+            self.assertNotIn("evaluations/feat-001.json", committed_files)
+
+        wf_dir = os.path.dirname(os.path.abspath(__file__))
+        with open(os.path.join(wf_dir, "feature_delivery.py"), encoding="utf-8") as h:
+            fd_src = h.read()
+        with open(os.path.join(wf_dir, "project_init.py"), encoding="utf-8") as h:
+            pi_src = h.read()
+        with open(os.path.join(wf_dir, "bugfix.py"), encoding="utf-8") as h:
+            bf_src = h.read()
+        self.assertIn("assert_feature_ready_to_start", fd_src)
+        self.assertIn("TECH_LEAD_INIT_SCHEMA", pi_src)
+        self.assertNotIn('["git", "add", "-A"]', bf_src)
+
 
 if __name__ == "__main__":
     unittest.main()

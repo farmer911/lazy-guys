@@ -130,13 +130,14 @@ else:
                     ".agents/skills/tech-lead-contract/SKILL.md",
                     (
                         f"Inspect `specs/prd.md` and frozen screens `{frozen['frozenFiles']}` in `designs/`. "
-                        f"Update foundational `db/schema.sql`, `specs/contracts/`, and `feature_list.json`."
+                        f"Update foundational `db/schema.sql`, `specs/contracts/`, and `feature_list.json`, "
+                        f"then run `npm run typecheck` before finishing."
                     ),
                 ),
-                schema=TECH_LEAD_CONTRACT_SCHEMA,
+                schema=TECH_LEAD_INIT_SCHEMA,
                 role="Tech Lead Agent",
             ),
-            TECH_LEAD_CONTRACT_SCHEMA,
+            TECH_LEAD_INIT_SCHEMA,
             "tech-lead",
         )
         assert_role_diff_compliance(ROOT, "tech-lead", tl_baseline, baseline_head=tl_head)

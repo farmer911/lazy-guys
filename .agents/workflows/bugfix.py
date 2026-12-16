@@ -63,7 +63,8 @@ if "fe" in targets:
             prompt=build_role_prompt(
                 "fe",
                 ".agents/skills/fe-shadcn-clean/SKILL.md",
-                f"Read `apps/web/AGENTS.md` and `apps/e2e/AGENTS.md`, write a failing RTL test first, then fix in arrow-function style:\n{triage['fixDirective']}",
+                f"Read `apps/web/AGENTS.md` and `apps/e2e/AGENTS.md`, write a failing RTL test first, fix in arrow-function style, "
+                f"and run `npm run test --workspace=apps/web` (plus `npm run test:e2e` if `apps/e2e/tests/` changed):\n{triage['fixDirective']}",
             ),
             schema=FE_SCHEMA,
             role="FE Bugfix Agent",
@@ -80,9 +81,8 @@ gate = run_mechanical_gate(ROOT)
 if not gate["ok"]:
     raise RuntimeError(f"Mechanical gate failed (exit {gate['exitCode']}):\n{gate['outputTail']}")
 
-dirty = subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT, text=True).strip()
-if dirty:
-    subprocess.run(["git", "add", "-A"], cwd=ROOT, check=True)
+staged = stage_scoped_repo_changes(ROOT)
+if staged:
     subprocess.run(["git", "commit", "-m", f"fix({commit_scope}): apply verified bugfix"], cwd=ROOT, check=True)
 
 head_sha = subprocess.check_output(

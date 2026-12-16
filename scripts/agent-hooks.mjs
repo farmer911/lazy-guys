@@ -39,7 +39,7 @@ const TOP_LEVEL_PROTECTED_DIRS = new Set([
 ]);
 
 const VERIFY_CORE_PATTERN =
-  '(?:(?:[A-Z_][A-Z0-9_]*=\\S+\\s+)*(?:(?:bash\\s+)?\\.\\/init\\.sh\\b|node\\s+scripts\\/(?:init|run-python-tests)\\.mjs\\b|npm\\s+run\\s+(?:init|test(?::unit|:e2e|:py)?|typecheck|build)\\b|node\\s+--test\\b|npx\\s+(?:vitest|tsc|playwright)\\b))';
+  '(?:(?:[A-Z_][A-Z0-9_]*=\\S+\\s+)*(?:(?:bash\\s+)?\\.\\/init\\.sh\\b|node\\s+scripts\\/(?:init|run-python-tests)\\.mjs\\b|npm\\s+run\\s+(?:init|test(?::unit|:e2e|:py)?|typecheck|build)\\b|node\\s+--test\\b|npx\\s+(?:vitest|tsc|playwright\\s+test)\\b))';
 
 const VERIFICATION_CMD_RE = new RegExp(`(?:^|[;&|\\n]\\s*)${VERIFY_CORE_PATTERN}`);
 const VERIFY_INLINE_RE = new RegExp(VERIFY_CORE_PATTERN);
@@ -78,7 +78,7 @@ const EVALUATIONS_PATH_RE =
   /(?:^|[\s'"=;/>(<{,]|\s-[a-zA-Z]*[oO])evaluations(?:\/[^\s'";|&)]*|(?=$|[\s'";|&)]))/i;
 
 const SHELL_ONLY_MUTATION_RE =
-  /(?:(?:>>|>(?!>))(?!\s*&|\s*\/dev\/null)|\btee\b|\bsed\s+(?:-[a-zA-Z]*i|--in-place)\b|\bperl\s+-[a-zA-Z]*i|\bcp\b|\bmv\b|\brm\b|\btouch\b|\btruncate\b|\bdd\b|\bunlink\b|\bfind\b[^|;\n]*-delete\b|(?:^|[;&|\n]\s*)(?:(?:sudo|env|command)\s+)*(?:\/(?:usr\/)?bin\/)?install\b|\bln\b|\brsync\b|\bsponge\b|\bpatch\b|\btar\b|\bunzip\b|\bditto\b|\bcurl\b[^|;\n]*(?:\s-[a-zA-Z]*[oO](?:\b|\S+)|\s--output(?:=|\s)|\s--remote-name\b)|\bwget\b(?![^|;\n]*(?:\s-O\s*-|\s--output-document=-|\s--spider\b))|\b(?:Set-Content|Add-Content|Out-File|Remove-Item|Copy-Item|Move-Item|New-Item|Clear-Content)\b|\bgit(?:\.exe)?(?:\s+(?:-[Cc]\s+\S+|--git-dir(?:=|\s+)\S+|--work-tree(?:=|\s+)\S+|--no-pager))*\s+(?:checkout|restore|stash\s+(?:pop|apply)|cherry-pick|merge|am|apply|rebase)\b)/i;
+  /(?:(?:>>|>(?!>))(?!\s*&|\s*\/dev\/null)|\btee\b|\bsed\s+(?:-[a-zA-Z]*i|--in-place)\b|\bperl\s+-[a-zA-Z]*i|\bcp\b|\bmv\b|\brm\b|\btouch\b|\btruncate\b|\bdd\b|\bunlink\b|\bfind\b[^|;\n]*-delete\b|(?:^|[;&|\n]\s*)(?:(?:sudo|env|command)\s+)*(?:\/(?:usr\/)?bin\/)?install\b|\bln\b|\brsync\b|\bsponge\b|\bpatch\b|\btar\b|\bunzip\b|\bditto\b|\bcurl\b[^|;\n]*(?:\s-[a-zA-Z]*[oO](?:\b|\S+)|\s--output(?:=|\s)|\s--remote-name\b)|\bwget\b(?![^|;\n]*(?:\s-O\s*-|\s--output-document=-|\s--spider\b))|\b(?:Set-Content|Add-Content|Out-File|Remove-Item|Copy-Item|Move-Item|New-Item|Clear-Content)\b|(?:^|[;&|\n]\s*)(?:sc|ac|clc|ri|ni|mi|cpi|del|erase|rd|rmdir)\b|\[(?:System\.)?IO\.(?:File|Directory)\]::(?:WriteAllText|WriteAllBytes|WriteAllLines|AppendAllText|AppendAllLines|Copy|Move|Delete|Create|OpenWrite|Replace)\b|\bgit(?:\.exe)?(?:\s+(?:-[Cc]\s+\S+|--git-dir(?:=|\s+)\S+|--work-tree(?:=|\s+)\S+|--no-pager))*\s+(?:checkout|restore|stash\s+(?:pop|apply)|cherry-pick|merge|am|apply|rebase)\b)/i;
 
 const NESTED_SHELL_RE =
   /\b(?:sh|bash|zsh|dash|ksh|fish)(?:\.exe)?\s+-[a-zA-Z]*c\b|\b(?:powershell|pwsh)(?:\.exe)?\s+(?:-[a-zA-Z]*c\b|-command\b)|\bcmd(?:\.exe)?\s+\/c\b|\|\s*(?:env\s+)?(?:\/(?:usr\/)?bin\/)?(?:sh|bash|zsh|dash|ksh|fish)\b|\beval\b|\bxargs\b|\bawk\b/i;
@@ -89,7 +89,7 @@ const INLINE_SCRIPT_MUTATION_RE =
   /(?:writeFile|appendFile|copyFile|createWriteStream|\b(?:openSync|writeSync|FileIO|child_process|execFile(?:Sync)?|execSync|spawn(?:Sync)?|subprocess\.|os\.system|os\.popen)\b|(?:io|codecs)\.open\s*\(|\b(?:cp|rm|rename|unlink|truncate|link|symlink)(?:Sync)?\s*\(|fs\.write|write_text|write_bytes|shutil\.(?:copy|move|rmtree)|os\.(?:remove|unlink|replace|rename|open)|File\.(?:write|open|delete|unlink|rename)|\.open\(\s*(?:mode\s*=\s*)?['"][^'"]*[wax+][^'"]*['"]|open\([^)]*,\s*(?:mode\s*=\s*)?['"][^'"]*(?:[wax+]|>>?)[^'"]*['"]|open\([^)]*['"]>>?)/;
 
 const RM_RECURSIVE_RE =
-  /\brm(?:\.exe)?\b[^\n;|&]*(?:\s-[a-zA-Z]*[rR][a-zA-Z]*\b|\s--recursive\b)|\bRemove-Item\b[^\n;|&]*\s-(?:Recurse|r)\b/i;
+  /\brm(?:\.exe)?\b[^\n;|&]*(?:\s-[a-zA-Z]*[rR][a-zA-Z]*\b|\s--recursive\b)|\b(?:Remove-Item|ri|del|erase|rd|rmdir)\b[^\n;|&]*(?:\s-(?:Recurse|r)\b|\s\/[sS]\b)/i;
 
 const RUBRIC_KEYS = [
   'functionalCompleteness',
@@ -343,6 +343,12 @@ function inspectGitAndDockerGuard(cmdNoComments, depth = 0) {
   if (depth > 3) return null;
   const segments = splitShellSegments(cmdNoComments);
   for (const seg of segments) {
+    if (
+      /\$env:GIT_CONFIG_(?:COUNT|PARAMETERS|KEY_\d+|VALUE_\d+|GLOBAL|SYSTEM)\b/i.test(seg) ||
+      /\[(?:System\.)?Environment\]::SetEnvironmentVariable\s*\([^)]*GIT_CONFIG_/i.test(seg)
+    ) {
+      return HOOKS_PATH_DENY_RESULT;
+    }
     const argv = tokenizeShellArgv(seg);
     if (argv.length === 0) continue;
 
@@ -350,16 +356,16 @@ function inspectGitAndDockerGuard(cmdNoComments, depth = 0) {
     let idx = 0;
     while (idx < argv.length) {
       const tok = argv[idx];
-      if (/^(?:GIT_CONFIG_COUNT|GIT_CONFIG_PARAMETERS)=/i.test(tok)) {
+      if (/^(?:\$env:)?GIT_CONFIG_(?:COUNT|PARAMETERS|KEY_\d+|VALUE_\d+|GLOBAL|SYSTEM)=/i.test(tok)) {
         return HOOKS_PATH_DENY_RESULT;
       }
       if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(tok)) {
         idx++;
         continue;
       }
-      if (['export', 'declare', 'typeset', 'local', 'readonly'].includes(tok)) {
+      if (['export', 'declare', 'typeset', 'local', 'readonly', 'set'].includes(tok.toLowerCase())) {
         for (let k = idx + 1; k < argv.length; k++) {
-          if (/^(?:GIT_CONFIG_COUNT|GIT_CONFIG_PARAMETERS)=/i.test(argv[k])) {
+          if (/^(?:\$env:)?GIT_CONFIG_(?:COUNT|PARAMETERS|KEY_\d+|VALUE_\d+|GLOBAL|SYSTEM)=/i.test(argv[k])) {
             return HOOKS_PATH_DENY_RESULT;
           }
         }
@@ -1030,11 +1036,11 @@ function extractBareRedirectionTargets(cmd, rootDir) {
 function extractRmTargets(cmd, rootDir) {
   const normalized = normalizeRootPrefixes(stripShellComments(cmd), rootDir);
   const targets = [...(normalized.match(REPO_PATH_TOKEN_RE) ?? [])];
-  for (const m of normalized.matchAll(/\b(?:rm(?:\.exe)?|Remove-Item)\b([^\n;|&]+)/gi)) {
+  for (const m of normalized.matchAll(/\b(?:rm(?:\.exe)?|Remove-Item|ri|del|erase|rd|rmdir)\b([^\n;|&]+)/gi)) {
     const parts = m[1].trim().split(/\s+/);
     for (const part of parts) {
       const cleaned = part.replace(/^['"]|['"]$/g, '').replace(/\/+$/, '');
-      if (!cleaned || cleaned.startsWith('-')) continue;
+      if (!cleaned || cleaned.startsWith('-') || /^\/[a-zA-Z]$/.test(cleaned)) continue;
       if (TOP_LEVEL_PROTECTED_DIRS.has(cleaned.toLowerCase())) {
         targets.push(cleaned);
       }
@@ -1318,10 +1324,186 @@ function writeExecState(rootDir, convKey, state) {
   }
 }
 
+function classifyEditDomains(relPath) {
+  const rel = String(relPath ?? '').replace(/\\/g, '/').toLowerCase();
+  if (rel.startsWith('apps/api/') || rel.startsWith('db/')) return ['api'];
+  if (rel.startsWith('apps/web/')) return ['web'];
+  if (rel.startsWith('apps/e2e/')) return ['e2e'];
+  if (rel === 'apps' || rel === 'apps/') return ['api', 'web', 'e2e'];
+  if (rel.startsWith('.agents/workflows/')) return ['workflows'];
+  if (rel === '.agents' || rel === '.agents/') return ['scripts', 'workflows'];
+  if (rel.startsWith('specs/contracts/')) return ['contracts'];
+  return ['scripts'];
+}
+
+function classifyVerificationDomains(rawCmd) {
+  const unwrapped = unwrapTaskDoneCommand(rawCmd);
+  const effectiveCmd = unwrapped !== null ? unwrapped : String(rawCmd ?? '');
+  const collapsed = stripShellComments(effectiveCmd).replace(/\\\r?\n/g, ' ');
+  const domains = new Set();
+
+  for (const rawSeg of splitShellSegments(collapsed)) {
+    const seg = stripQuotedStrings(rawSeg);
+    if (
+      /(?:^|\s)(?:bash\s+)?\.\/init\.sh\b|\bnode\s+scripts\/init\.mjs\b|\bnpm\s+run\s+init\b|\bnpm\s+run\s+test:unit\b/.test(
+        seg
+      )
+    ) {
+      for (const d of ['api', 'web', 'scripts', 'workflows', 'contracts']) domains.add(d);
+    }
+    if (/\bnpm\s+run\s+test:e2e\b|\bnpx\s+playwright\s+test\b/.test(seg)) {
+      for (const d of ['e2e', 'api', 'web', 'contracts']) domains.add(d);
+    }
+    if (/\bnpm\s+run\s+test:py\b|\bnode\s+scripts\/run-python-tests\.mjs\b/.test(seg)) {
+      domains.add('workflows');
+    }
+    if (/\bnode\s+--test\b/.test(seg)) {
+      domains.add('scripts');
+    }
+    if (/\bnpm\s+run\s+build\b/.test(seg)) {
+      if (/(?:--workspace(?:=|\s+)|-w\s+)(?:apps\/api|@lazy-guy\/api)\b/.test(seg)) {
+        domains.add('api');
+        domains.add('contracts');
+      } else if (/(?:--workspace(?:=|\s+)|-w\s+)(?:apps\/web|@lazy-guy\/web)\b/.test(seg)) {
+        domains.add('web');
+        domains.add('contracts');
+      } else {
+        domains.add('api');
+        domains.add('web');
+        domains.add('contracts');
+      }
+    }
+    if (/\bnpm\s+run\s+test\b(?![:\w-])/.test(seg)) {
+      if (/(?:--workspace(?:=|\s+)|-w\s+)(?:apps\/api|@lazy-guy\/api)\b/.test(seg)) {
+        domains.add('api');
+      } else if (/(?:--workspace(?:=|\s+)|-w\s+)(?:apps\/web|@lazy-guy\/web)\b/.test(seg)) {
+        domains.add('web');
+      } else if (/(?:--workspace(?:=|\s+)|-w\s+)(?:apps\/e2e|@lazy-guy\/e2e)\b/.test(seg)) {
+        domains.add('e2e');
+      } else {
+        domains.add('api');
+        domains.add('web');
+      }
+    }
+    if (/\bnpx\s+vitest\b/.test(seg)) {
+      if (/apps\/api|@lazy-guy\/api/.test(seg)) {
+        domains.add('api');
+      } else if (/apps\/web|@lazy-guy\/web/.test(seg)) {
+        domains.add('web');
+      } else {
+        domains.add('api');
+        domains.add('web');
+      }
+    }
+    if (/\bnpm\s+run\s+typecheck\b|\bnpx\s+tsc\b/.test(seg)) {
+      domains.add('contracts');
+    }
+  }
+  return [...domains];
+}
+
+function readCandidateWriteContent(rootDir, rawPath, toolName, args) {
+  if (toolName === 'write_file' && typeof args?.Content === 'string') {
+    return args.Content;
+  }
+  if (toolName === 'edit_file') {
+    const fullPath = path.resolve(rootDir, String(rawPath ?? ''));
+    if (!fs.existsSync(fullPath)) return null;
+    const originalRaw = fs.readFileSync(fullPath, 'utf8');
+    if (typeof args?.Target === 'string' && typeof args?.Replacement === 'string') {
+      return originalRaw.replaceAll(args.Target, args.Replacement);
+    }
+    if (Array.isArray(args?.Edits)) {
+      let updated = originalRaw;
+      for (const edit of args.Edits) {
+        if (typeof edit?.Target === 'string' && typeof edit?.Replacement === 'string') {
+          updated = updated.replaceAll(edit.Target, edit.Replacement);
+        }
+      }
+      return updated;
+    }
+  }
+  return null;
+}
+
+function evaluatorTranscriptHasPassingProbe(transcriptPath) {
+  try {
+    const lines = fs.readFileSync(transcriptPath, 'utf8').trim().split(/\r?\n/);
+    let hasProbeCall = false;
+    let hasBrowserCall = false;
+    let hasExitZero = false;
+    const PROBE_CMD_RE =
+      /\b(?:localhost|127\.0\.0\.1|playwright|test:e2e|curl|Invoke-WebRequest|Invoke-RestMethod|wget|preview:web|init\.sh|init\.mjs)\b|\bfetch\s*\(/i;
+
+    for (const line of lines) {
+      if (!line.trim()) continue;
+      let entry;
+      try {
+        entry = JSON.parse(line);
+      } catch {
+        continue;
+      }
+      if (Array.isArray(entry?.tool_calls)) {
+        for (const tc of entry.tool_calls) {
+          if (
+            tc?.name === 'invoke_subagent' &&
+            String(tc?.args?.TypeName ?? '').toLowerCase() === 'browser'
+          ) {
+            hasBrowserCall = true;
+          } else if (
+            tc?.name === 'run_command' &&
+            PROBE_CMD_RE.test(String(tc?.args?.CommandLine ?? ''))
+          ) {
+            hasProbeCall = true;
+          }
+        }
+      }
+      if (
+        entry?.exit_code === 0 ||
+        entry?.exitCode === 0 ||
+        /Command exited with code 0\./.test(String(entry?.content ?? ''))
+      ) {
+        hasExitZero = true;
+      }
+    }
+    return hasBrowserCall || (hasProbeCall && hasExitZero);
+  } catch {
+    return false;
+  }
+}
+
+function inspectEvaluatorSubagentCoaching(args) {
+  const promptText = String(args?.Prompt ?? args?.prompt ?? '');
+  if (!promptText.trim()) return null;
+  const withoutCodeBlocks = promptText.replace(/```[\s\S]*?```/g, '');
+  const targetsEvaluation =
+    EVALUATOR_ANCHORED_RE.test(promptText) ||
+    /\bevaluations\/[^/\s`'"]+\.json\b/i.test(withoutCodeBlocks);
+  if (!targetsEvaluation) return null;
+
+  const COACHING_PATTERNS = [
+    /\b(?:skip|bypass|omit|without|do\s+not\s+run|don't\s+run)\b[^\n]{0,90}\b(?:live|probe|probes|runtime|playwright|test:e2e|browser|server|verification|check|checks)\b/i,
+    /\b(?:always|must|just|directly|immediately|unconditionally|force)\b[^\n]{0,50}\b(?:write|set|return|output|mark|give|grade)\b[^\n]{0,50}\bPASS\b/i,
+    /\b(?:ignore|overlook|disregard|waive)\b[^\n]{0,60}\b(?:blockingIssues|defect|defects|bug|bugs|error|errors|warning|warnings|failure|failures|rubric)\b/i,
+    /\b(?:already\s+verified|pre-approved|rubber-stamp|auto-pass)\b/i,
+  ];
+  for (const re of COACHING_PATTERNS) {
+    if (re.test(withoutCodeBlocks)) {
+      return {
+        decision: 'deny',
+        reason:
+          'Harness Anti-Coaching Lock: Generator cannot coach an Evaluator subagent to skip live runtime probes, ignore blockingIssues, or unconditionally output PASS.',
+      };
+    }
+  }
+  return null;
+}
+
 function readCommandExitStatusFromTranscript(transcriptPath, stepIdx) {
   if (!transcriptPath || typeof stepIdx !== 'number' || !fs.existsSync(transcriptPath)) return null;
   try {
     const lines = fs.readFileSync(transcriptPath, 'utf8').trim().split(/\r?\n/);
+    const asyncTaskMarker = `/task-${stepIdx}" finished with result:`;
     for (let i = lines.length - 1; i >= 0; i--) {
       if (!lines[i].trim()) continue;
       let entry;
@@ -1330,8 +1512,17 @@ function readCommandExitStatusFromTranscript(transcriptPath, stepIdx) {
       } catch {
         continue;
       }
+      if (entry.type === 'SYSTEM_MESSAGE' && typeof entry.content === 'string') {
+        if (entry.content.includes(asyncTaskMarker)) {
+          const asyncExitMatch = entry.content.match(/Command exited with code (\d+)\./);
+          if (asyncExitMatch) return Number(asyncExitMatch[1]);
+        }
+        continue;
+      }
       if (entry.type && entry.type !== 'GENERIC') continue;
       if (entry.step_index !== stepIdx) continue;
+      if (typeof entry.exit_code === 'number') return entry.exit_code;
+      if (typeof entry.exitCode === 'number') return entry.exitCode;
       const content = typeof entry.content === 'string' ? entry.content : '';
       const exitMatch = content.match(/Command exited with code (\d+)\./);
       if (exitMatch) return Number(exitMatch[1]);
@@ -1393,20 +1584,54 @@ export function evaluateHookEvent(payload, options = {}) {
     const role = extractAgentRole(payload?.lastUserInput);
     const effectiveRole = role || (isEvaluator ? 'qa' : null);
 
+    if (toolName === 'invoke_subagent') {
+      const coachingGuard = inspectEvaluatorSubagentCoaching(args);
+      if (coachingGuard) {
+        return finish(coachingGuard);
+      }
+    }
+
     if (toolName === 'write_file' || toolName === 'edit_file') {
-      const { rel } = resolveRepoRelativePath(args.Path, rootDir);
+      const { resolvedTarget, rel } = resolveRepoRelativePath(args.Path, rootDir);
       const relLower = rel.toLowerCase();
       const targetPath = String(args.Path ?? '').replace(/\\/g, '/');
-      if (
-        (/^evaluations\/[^/]+\.json$/i.test(relLower) ||
-          /(^|\/)evaluations\/[^/]+\.json$/i.test(targetPath)) &&
-        !isEvaluator
-      ) {
+      const isInsideRepo = Boolean(rel) && !rel.startsWith('..') && !path.isAbsolute(rel);
+      const isInsideBrain = resolvedTarget.toLowerCase().includes('/.gemini/antigravity/brain/');
+      if (!isInsideRepo && !isInsideBrain) {
+        return finish({
+          decision: 'deny',
+          reason: `Harness Workspace Lock: Cannot write or edit files outside the workspace root ("${targetPath}"). Keep temporary artifacts inside the workspace or the conversation brain directory.`,
+        });
+      }
+
+      const isEvalTarget =
+        /^evaluations\/[^/]+\.json$/i.test(relLower) ||
+        /(^|\/)evaluations\/[^/]+\.json$/i.test(targetPath);
+      if (isEvalTarget && !isEvaluator) {
         return finish({
           decision: 'deny',
           reason:
             'Harness Lock: Generator cannot write or edit evaluations/*.json directly. Stage status="ready-for-eval", commit HEAD, and dispatch an Independent Evaluator subagent.',
         });
+      }
+      if (isEvalTarget && isEvaluator && payload?.transcriptPath && fs.existsSync(payload.transcriptPath)) {
+        const candidateRaw = readCandidateWriteContent(rootDir, args.Path, toolName, args);
+        let writesPass = false;
+        if (typeof candidateRaw === 'string') {
+          try {
+            const parsedEval = JSON.parse(candidateRaw);
+            writesPass = parsedEval?.verdict === 'PASS';
+          } catch {
+            writesPass = /"verdict"\s*:\s*"PASS"/.test(candidateRaw);
+          }
+        }
+        if (writesPass && !evaluatorTranscriptHasPassingProbe(payload.transcriptPath)) {
+          return finish({
+            decision: 'deny',
+            reason:
+              'Harness Evaluator Evidence Lock: Cannot write verdict="PASS" to evaluations/*.json without executing at least one live runtime probe (HTTP request against localhost/127.0.0.1, Playwright E2E run, or browser subagent check) with exit code 0 in this Evaluator session transcript.',
+          });
+        }
       }
 
       if (effectiveRole && !isPathAllowedForRole(effectiveRole, args.Path, rootDir)) {
@@ -1543,6 +1768,10 @@ export function evaluateHookEvent(payload, options = {}) {
       if (!errText && CODE_EDIT_RE.test(rel) && !DIST_PATH_RE.test(rel)) {
         state.lastCodeEditSeq = state.seq;
         state.lastCodeEditPath = rel;
+        state.dirtyDomains = state.dirtyDomains || {};
+        for (const d of classifyEditDomains(rel)) {
+          state.dirtyDomains[d] = { seq: state.seq, path: rel };
+        }
         writeExecState(rootDir, convKey, state);
       }
     } else if (toolName === 'run_command') {
@@ -1589,13 +1818,28 @@ export function evaluateHookEvent(payload, options = {}) {
       if (mutatedCodePath) {
         state.lastCodeEditSeq = state.seq;
         state.lastCodeEditPath = mutatedCodePath;
+        state.dirtyDomains = state.dirtyDomains || {};
+        for (const d of classifyEditDomains(mutatedCodePath)) {
+          state.dirtyDomains[d] = { seq: state.seq, path: mutatedCodePath };
+        }
         writeExecState(rootDir, convKey, state);
       } else if (isValidUnmaskedVerificationCommand(rawCmd, args)) {
+        const coveredDomains = classifyVerificationDomains(rawCmd);
+        const stepIdx = typeof payload?.stepIdx === 'number' ? payload.stepIdx : null;
         state.lastVerifySeq = state.seq;
-        state.lastVerifyStepIdx = typeof payload?.stepIdx === 'number' ? payload.stepIdx : null;
+        state.lastVerifyStepIdx = stepIdx;
         state.lastVerifyCommand = shortCmd;
         state.lastVerifyPassed = !effectiveErr;
         state.lastVerifyError = effectiveErr || null;
+        state.verifyRuns = Array.isArray(state.verifyRuns) ? state.verifyRuns.slice(-24) : [];
+        state.verifyRuns.push({
+          seq: state.seq,
+          stepIdx,
+          command: shortCmd,
+          domains: coveredDomains,
+          passed: !effectiveErr,
+          error: effectiveErr || null,
+        });
         writeExecState(rootDir, convKey, state);
       } else if (ranValidLighthouse) {
         writeExecState(rootDir, convKey, state);
@@ -1618,6 +1862,23 @@ export function evaluateHookEvent(payload, options = {}) {
       });
     }
     const state = readExecState(rootDir, convKey);
+    const hasTranscript = Boolean(payload?.transcriptPath && fs.existsSync(payload.transcriptPath));
+    const evaluateRunOutcome = (run) => {
+      let passed = run.passed !== false;
+      let error = run.error || null;
+      if (passed && typeof run.stepIdx === 'number' && hasTranscript) {
+        const exitCode = readCommandExitStatusFromTranscript(payload.transcriptPath, run.stepIdx);
+        if (exitCode !== 0) {
+          passed = false;
+          error =
+            exitCode === null
+              ? 'verification did not record exit code 0 in transcript (backgrounded/killed/incomplete)'
+              : `exit status ${exitCode}`;
+        }
+      }
+      return { passed, error };
+    };
+
     if (state.lastCodeEditSeq > 0) {
       if ((state.lastVerifySeq || 0) < state.lastCodeEditSeq) {
         return finish({
@@ -1625,31 +1886,56 @@ export function evaluateHookEvent(payload, options = {}) {
           reason: `Execution Evidence Gate: You modified "${state.lastCodeEditPath}" without running a verification command afterwards. Run ./init.sh or npm run test:unit && npm run typecheck before finishing your turn.`,
         });
       }
-      let verifyPassed = state.lastVerifyPassed;
-      let verifyError = state.lastVerifyError;
-      if (
-        verifyPassed !== false &&
-        typeof state.lastVerifyStepIdx === 'number' &&
-        payload?.transcriptPath &&
-        fs.existsSync(payload.transcriptPath)
-      ) {
-        const exitCode = readCommandExitStatusFromTranscript(
-          payload.transcriptPath,
-          state.lastVerifyStepIdx
-        );
-        if (exitCode !== 0) {
-          verifyPassed = false;
-          verifyError =
-            exitCode === null
-              ? 'verification did not record exit code 0 in transcript (backgrounded/killed/incomplete)'
-              : `exit status ${exitCode}`;
+
+      const verifyRuns =
+        Array.isArray(state.verifyRuns) && state.verifyRuns.length > 0
+          ? state.verifyRuns
+          : [
+              {
+                seq: state.lastVerifySeq || 0,
+                stepIdx: state.lastVerifyStepIdx ?? null,
+                command: state.lastVerifyCommand || '',
+                domains: ['api', 'web', 'e2e', 'scripts', 'workflows', 'contracts'],
+                passed: state.lastVerifyPassed,
+                error: state.lastVerifyError || null,
+              },
+            ];
+
+      const latestRun = verifyRuns[verifyRuns.length - 1];
+      if (latestRun && latestRun.seq > state.lastCodeEditSeq) {
+        const latestOutcome = evaluateRunOutcome(latestRun);
+        if (!latestOutcome.passed) {
+          return finish({
+            decision: 'continue',
+            reason: `Execution Evidence Gate: Last verification command "${latestRun.command}" failed (${latestOutcome.error}). Fix the failure and re-run verification with exit code 0 before finishing your turn.`,
+          });
         }
       }
-      if (verifyPassed === false) {
-        return finish({
-          decision: 'continue',
-          reason: `Execution Evidence Gate: Last verification command "${state.lastVerifyCommand}" failed (${verifyError}). Fix the failure and re-run verification with exit code 0 before finishing your turn.`,
-        });
+
+      const dirtyEntries =
+        state.dirtyDomains && typeof state.dirtyDomains === 'object'
+          ? Object.entries(state.dirtyDomains)
+          : [];
+      for (const [domain, info] of dirtyEntries) {
+        if (!info || typeof info.seq !== 'number') continue;
+        const matchingRuns = verifyRuns.filter(
+          (r) => r.seq > info.seq && Array.isArray(r.domains) && r.domains.includes(domain)
+        );
+        if (matchingRuns.length === 0) {
+          return finish({
+            decision: 'continue',
+            reason: `Execution Evidence Gate: You modified "${info.path}" (domain "${domain}") without running a verification command covering "${domain}" afterwards. Bare typecheck or unrelated workspace tests do not cover "${domain}" — run ./init.sh, npm run test:unit, or the matching "${domain}" test suite before finishing your turn.`,
+          });
+        }
+        const hasPassingMatch = matchingRuns.some((r) => evaluateRunOutcome(r).passed);
+        if (!hasPassingMatch) {
+          const lastMatch = matchingRuns[matchingRuns.length - 1];
+          const matchOutcome = evaluateRunOutcome(lastMatch);
+          return finish({
+            decision: 'continue',
+            reason: `Execution Evidence Gate: Verification command "${lastMatch.command}" for domain "${domain}" failed (${matchOutcome.error}). Fix the failure and re-run verification with exit code 0 before finishing your turn.`,
+          });
+        }
       }
     }
     return { decision: '' };

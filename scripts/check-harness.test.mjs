@@ -161,7 +161,7 @@ function makeTempFixture() {
     path.join(dir, '.agents', 'hooks.json'),
     JSON.stringify({
       'repo-harness-guard': {
-        PreToolUse: [{ matcher: 'write_file|edit_file|run_command', hooks: [{ command: 'node ../scripts/agent-hooks.mjs' }] }],
+        PreToolUse: [{ matcher: 'write_file|edit_file|run_command|invoke_subagent', hooks: [{ command: 'node ../scripts/agent-hooks.mjs' }] }],
         PostToolUse: [{ matcher: 'write_file|edit_file|run_command', hooks: [{ command: 'node ../scripts/agent-hooks.mjs' }] }],
         Stop: [{ command: 'node ../scripts/agent-hooks.mjs' }],
       },
@@ -1309,6 +1309,119 @@ test('Self-Evolve Ghost Skill Gate: flags SKILL.md referencing a non-existent si
       errors.join('\n'),
       /demo-skill\/SKILL\.md.*nonexistent-ghost-skill/i,
       'Expected ghost skill reference to be flagged'
+    );
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('Cluster 1/3/4 Static Hardening: bans --passWithNoTests & 0-test workspaces, enforces KB validatePack & kb-cli parity, catches ghost skills in references/*.md, and flags stale done evaluations after product code edits', () => {
+  const dir = makeTempFixture();
+  try {
+    // 1. Workspace with --passWithNoTests and 0 test files MUST be flagged
+    fs.writeFileSync(
+      path.join(dir, 'apps', 'api', 'package.json'),
+      JSON.stringify({
+        name: '@lazy-guy/api',
+        scripts: { test: 'vitest run --dir src --passWithNoTests' },
+      })
+    );
+    let errors = validateHarness(dir);
+    assert.match(errors.join('\n'), /apps\/api\/package\.json.*passWithNoTests/i);
+    assert.match(errors.join('\n'), /apps\/api.*at least one test file/i);
+
+    // Fix package.json and add a real test file -> workspace test errors disappear
+    fs.writeFileSync(
+      path.join(dir, 'apps', 'api', 'package.json'),
+      JSON.stringify({
+        name: '@lazy-guy/api',
+        scripts: { test: 'vitest run --dir src' },
+      })
+    );
+    fs.mkdirSync(path.join(dir, 'apps', 'api', 'src', '__tests__'), { recursive: true });
+    fs.writeFileSync(
+      path.join(dir, 'apps', 'api', 'src', '__tests__', 'health.test.ts'),
+      'import { it, expect } from "vitest";\nit("works", () => { expect(1).toBe(1); });\n'
+    );
+    assert.deepEqual(validateHarness(dir), []);
+
+    // 2. Ghost skill inside references/*.md or parenthetical (ghost-skill) MUST be caught
+    const refDir = path.join(dir, '.agents', 'skills', 'task-guardrail', 'references');
+    fs.mkdirSync(refDir, { recursive: true });
+    fs.writeFileSync(path.join(refDir, 'extra.md'), 'Next: use `missing-ref-skill` to finish.\n');
+    fs.appendFileSync(
+      path.join(dir, '.agents', 'skills', 'task-guardrail', 'SKILL.md'),
+      '\nSee [references/extra.md](references/extra.md).\n'
+    );
+    errors = validateHarness(dir);
+    assert.match(errors.join('\n'), /task-guardrail\/references\/extra\.md.*missing-ref-skill/i);
+    fs.rmSync(refDir, { recursive: true, force: true });
+    fs.writeFileSync(
+      path.join(dir, '.agents', 'skills', 'task-guardrail', 'SKILL.md'),
+      '---\nname: task-guardrail\ndescription: Use when testing task-guardrail skill presence. Not for unrelated tasks.\n---\n# ok\n'
+    );
+
+    // 3. Knowledge Pack drift (drifted kb-cli.mjs or invalid pack) MUST be flagged by check-harness
+    const packDir = path.join(dir, '.agents', 'skills', 'demo-kb');
+    fs.mkdirSync(path.join(packDir, 'scripts'), { recursive: true });
+    fs.mkdirSync(path.join(packDir, 'guides'), { recursive: true });
+    fs.writeFileSync(path.join(packDir, '.kbrc.json'), '{"allowExperimental":false}\n');
+    fs.writeFileSync(path.join(packDir, 'scanner-rules.json'), '{"rules":[]}\n');
+    fs.writeFileSync(path.join(packDir, 'guides', 'index.md'), '# Index\n');
+    fs.writeFileSync(path.join(packDir, 'scripts', 'kb-cli.mjs'), '// drifted copy!\n');
+    fs.writeFileSync(
+      path.join(packDir, 'SKILL.md'),
+      '---\nname: demo-kb\ndescription: Use when testing demo-kb. Not for other tasks.\n---\nSee [guides/index.md](guides/index.md), [scanner-rules.json](scanner-rules.json), [.kbrc.json](.kbrc.json), and [scripts/kb-cli.mjs](scripts/kb-cli.mjs).\n'
+    );
+    errors = validateHarness(dir);
+    assert.match(errors.join('\n'), /demo-kb\/scripts\/kb-cli\.mjs.*byte-identical/i);
+    fs.rmSync(packDir, { recursive: true, force: true });
+
+    // 4. Stale "done" evaluation: git repo where all features are "done" at SHA1, then commit SHA2 modifies apps/api without re-evaluating
+    execFileSync('git', ['init', '-b', 'main'], { cwd: dir, stdio: 'ignore' });
+    execFileSync('git', ['config', 'user.email', 'test@example.com'], { cwd: dir, stdio: 'ignore' });
+    execFileSync('git', ['config', 'user.name', 'Test'], { cwd: dir, stdio: 'ignore' });
+    execFileSync('git', ['add', '-A'], { cwd: dir, stdio: 'ignore' });
+    execFileSync('git', ['commit', '-m', 'feat: baseline'], { cwd: dir, stdio: 'ignore' });
+    const sha1 = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: dir, encoding: 'utf8' }).trim();
+
+    fs.writeFileSync(
+      path.join(dir, 'evaluations', 'feat-001.json'),
+      JSON.stringify(makeValidEvaluation('feat-001', { evaluatedCommit: sha1 }))
+    );
+    fs.writeFileSync(
+      path.join(dir, 'feature_list.json'),
+      JSON.stringify({
+        features: [
+          {
+            id: 'feat-001',
+            name: 'Core',
+            description: 'Core feature',
+            dependencies: [],
+            status: 'done',
+            evidence: `Verified PASS at ${sha1}`,
+          },
+        ],
+      })
+    );
+    execFileSync('git', ['add', '-A'], { cwd: dir, stdio: 'ignore' });
+    execFileSync('git', ['commit', '-m', 'chore(eval): certify feat-001'], { cwd: dir, stdio: 'ignore' });
+    execFileSync('git', ['config', 'core.hooksPath', '.githooks'], { cwd: dir, stdio: 'ignore' });
+    assert.deepEqual(validateHarness(dir), [], 'Clean certified repo at evaluatedCommit must pass');
+
+    // Now mutate production code in apps/api after certification without moving feature back to in-progress/ready-for-eval
+    execFileSync('git', ['config', '--unset', 'core.hooksPath'], { cwd: dir, stdio: 'ignore' });
+    fs.mkdirSync(path.join(dir, 'apps', 'api', 'src'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'apps', 'api', 'src', 'app.ts'), 'export const x = 2;\n');
+    execFileSync('git', ['add', 'apps/api/src/app.ts'], { cwd: dir, stdio: 'ignore' });
+    execFileSync('git', ['commit', '-m', 'fix(api): uncertified post-eval edit'], { cwd: dir, stdio: 'ignore' });
+    execFileSync('git', ['config', 'core.hooksPath', '.githooks'], { cwd: dir, stdio: 'ignore' });
+
+    const staleErrors = validateHarness(dir);
+    assert.match(
+      staleErrors.join('\n'),
+      /stale|modified after latest evaluatedCommit|ready-for-eval/i,
+      'Uncertified production edits after all features are done must invalidate stale evaluation'
     );
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });

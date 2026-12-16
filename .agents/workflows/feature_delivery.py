@@ -10,6 +10,7 @@ with open(os.path.join(ROOT, ".agents", "workflows", "graph_core.py"), encoding=
 feature_id = str((args or {}).get("featureId", "")).strip()
 if not feature_id:
     raise ValueError("args.featureId is required (e.g. 'feat-005')")
+assert_feature_ready_to_start(ROOT, feature_id)
 
 existing_cp = load_workflow_checkpoint(ROOT, "feature_delivery", feature_id)
 cp_contract = (existing_cp or {}).get("data", {}).get("contractSpec") or {}
@@ -45,6 +46,7 @@ else:
                 (
                     f"Read `feature_list.json` (`{feature_id}`), `specs/prd.md`, and frozen UI in `designs/`. "
                     f"Write `specs/contracts/{feature_id}.ts` (and `db/schema.sql` updates if needed), "
+                    f"run `npm run typecheck` (and `node scripts/init.mjs --skip-install` if `db/schema.sql` changed), "
                     f"then return exact BE and FE implementation instructions."
                 ),
             ),
@@ -103,7 +105,8 @@ async def _run_fe(attempt):
                     f"Build arrow-function `shadcn/ui` components in `apps/web/` matching `designs/`, "
                     f"wire to `{contract_spec['contractPath']}`, and update/add Playwright E2E coverage in `apps/e2e/tests/`.\n"
                     f"{contract_spec['feInstructions']}\n"
-                    f"If any API endpoint or field diverges from `designs/`, return `status='CONTRACT_MISMATCH'`."
+                    f"If any API endpoint or field diverges from `designs/`, return `status='CONTRACT_MISMATCH'`; "
+                    f"otherwise run `npm run test --workspace=apps/web` and `npm run test:e2e` before finishing."
                 ),
             ),
             schema=FE_SCHEMA,
@@ -128,7 +131,7 @@ async def _run_triage(mismatches, attempt, source="fe"):
                     f"Escalation #{attempt + 1} from {origin_label} on `{feature_id}`:\n"
                     f"Mismatches: {mismatches}\n"
                     f"Classify as `BE_DEVIATION` or `CONTRACT_GAP`, update `{contract_spec['contractPath']}` / "
-                    f"`db/schema.sql` if `CONTRACT_GAP`, and issue exact `beDirective`."
+                    f"`db/schema.sql` if `CONTRACT_GAP` (running `npm run typecheck` afterwards), and issue exact `beDirective`."
                 ),
             ),
             schema=TECH_LEAD_TRIAGE_SCHEMA,
@@ -229,7 +232,8 @@ else:
                         prompt=build_role_prompt(
                             "fe",
                             ".agents/skills/fe-shadcn-clean/SKILL.md",
-                            f"Read `apps/web/AGENTS.md` and `apps/e2e/AGENTS.md`, then fix QA blocking issues via TDD:\n{fix_plan['fixDirective']}",
+                            f"Read `apps/web/AGENTS.md` and `apps/e2e/AGENTS.md`, fix QA blocking issues via TDD, "
+                            f"and run `npm run test --workspace=apps/web` and `npm run test:e2e`:\n{fix_plan['fixDirective']}",
                         ),
                         schema=FE_SCHEMA,
                         role="FE QA Remediation",

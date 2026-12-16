@@ -29,6 +29,11 @@ test.describe('Electric Cobalt Studio Portfolio E2E', () => {
     page.on('pageerror', (err) => {
       runtimeErrors.push(`pageerror: ${err.message}`);
     });
+    page.on('response', (res) => {
+      if (res.status() >= 500) {
+        runtimeErrors.push(`HTTP ${res.status()}: ${res.url()}`);
+      }
+    });
   });
 
   test.afterEach(() => {

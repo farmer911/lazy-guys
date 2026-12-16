@@ -7,7 +7,7 @@
     "dev": "tsx watch src/index.ts",
     "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.json && node -e \"require('node:fs').rmSync('dist/apps/api/src/__tests__',{recursive:true,force:true})\"",
     "start": "node dist/apps/api/src/index.js",
-    "test": "vitest run --dir src --passWithNoTests",
+    "test": "vitest run --dir src",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

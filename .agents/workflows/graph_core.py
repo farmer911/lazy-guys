@@ -24,6 +24,16 @@ ROLE_WRITE_ALLOWLIST = {
     "qa": ("apps/e2e/", "evaluations/"),
 }
 
+WORKFLOW_STAGE_ALLOWLIST = (
+    "apps/",
+    "db/",
+    "specs/",
+    "designs/",
+    "feature_list.json",
+    "progress.md",
+    "session-handoff.md",
+)
+
 PM_SCHEMA = {
     "type": "object",
     "required": ["prdPath", "screens", "featureSummaries"],
@@ -44,6 +54,17 @@ DESIGN_SCHEMA = {
         },
         "stitchProjectId": {"type": "string"},
         "frozenFiles": {"type": "array", "items": {"type": "string"}},
+        "notes": {"type": "string"},
+    },
+}
+
+TECH_LEAD_INIT_SCHEMA = {
+    "type": "object",
+    "required": ["schemaPath", "contractPaths", "featureIds"],
+    "properties": {
+        "schemaPath": {"type": "string"},
+        "contractPaths": {"type": "array", "items": {"type": "string"}},
+        "featureIds": {"type": "array", "items": {"type": "string"}},
         "notes": {"type": "string"},
     },
 }
@@ -189,6 +210,14 @@ def validate_agent_output(result: dict, schema: dict, role_label: str = "agent")
             raise ValueError(
                 f"{role_label}: status '{status}' requires a non-empty 'mismatches' array"
             )
+
+    if schema is TECH_LEAD_INIT_SCHEMA:
+        if not result.get("contractPaths"):
+            raise ValueError(f"{role_label}: contractPaths must contain at least one contract file")
+        if not result.get("featureIds"):
+            raise ValueError(f"{role_label}: featureIds must contain at least one feature id")
+        if not str(result.get("schemaPath", "")).strip():
+            raise ValueError(f"{role_label}: schemaPath must be non-empty")
 
     if schema is QA_EVAL_SCHEMA or "verdict" in result:
         verdict = result.get("verdict")
@@ -592,6 +621,101 @@ def run_mechanical_gate(
     }
 
 
+def assert_feature_ready_to_start(cwd: str, feature_id: str) -> dict:
+    feature_path = os.path.join(cwd, "feature_list.json")
+    if not os.path.exists(feature_path):
+        raise FileNotFoundError(f"feature_list.json not found in {cwd}")
+    with open(feature_path, encoding="utf-8") as handle:
+        data = json.load(handle)
+
+    features = data.get("features")
+    if not isinstance(features, list) or not features:
+        raise ValueError("feature_list.json must contain a non-empty 'features' array")
+
+    by_id = {str(item.get("id", "")): item for item in features if item.get("id")}
+    target = by_id.get(feature_id)
+    if target is None:
+        raise ValueError(f"Feature not found in feature_list.json: {feature_id}")
+
+    status = target.get("status")
+    if status == "done":
+        raise ValueError(
+            f"Feature '{feature_id}' is already marked 'done'; move it back to 'in-progress' before re-running delivery"
+        )
+
+    other_active = [
+        f"{item.get('id')} ({item.get('status')})"
+        for item in features
+        if item.get("id") != feature_id and item.get("status") in ("in-progress", "ready-for-eval")
+    ]
+    if other_active:
+        raise ValueError(
+            f"One feature at a time violated: cannot start '{feature_id}' while {', '.join(other_active)} is active"
+        )
+
+    for dep_id in target.get("dependencies") or []:
+        dep = by_id.get(dep_id)
+        if dep is None:
+            raise ValueError(f"Feature '{feature_id}' references unknown dependency '{dep_id}'")
+        if dep.get("status") != "done":
+            raise ValueError(
+                f"Feature '{feature_id}' depends on '{dep_id}' ({dep.get('status')}), which is not 'done'"
+            )
+
+    return target
+
+
+def _is_stage_allowlisted(rel_path: str) -> bool:
+    norm = rel_path.replace("\\", "/").lstrip("./")
+    for prefix in WORKFLOW_STAGE_ALLOWLIST:
+        if prefix.endswith("/"):
+            if norm.lower().startswith(prefix.lower()):
+                return True
+        elif norm.lower() == prefix.lower():
+            return True
+    return False
+
+
+def stage_scoped_repo_changes(cwd: str, extra_paths: list[str] | None = None) -> list[str]:
+    candidates = [rel for rel in sorted(get_dirty_files(cwd)) if _is_stage_allowlisted(rel)]
+    for extra in extra_paths or []:
+        norm_extra = extra.replace("\\", "/")
+        if norm_extra not in candidates:
+            candidates.append(norm_extra)
+    if not candidates:
+        return []
+    subprocess.run(["git", "add", "--", *candidates], cwd=cwd, check=True)
+    staged_raw = subprocess.check_output(
+        ["git", "diff", "--cached", "--name-only"], cwd=cwd, text=True
+    )
+    return [line.strip() for line in staged_raw.splitlines() if line.strip()]
+
+
+def _cleanup_stale_non_pass_evaluation(cwd: str, feature_id: str) -> list[str]:
+    eval_rel = f"evaluations/{feature_id}.json"
+    eval_full = os.path.join(cwd, "evaluations", f"{feature_id}.json")
+    if not os.path.exists(eval_full):
+        return []
+    is_pass = False
+    try:
+        with open(eval_full, encoding="utf-8") as handle:
+            parsed = json.load(handle)
+        is_pass = parsed.get("verdict") == "PASS"
+    except (OSError, json.JSONDecodeError):
+        is_pass = False
+    if is_pass:
+        return []
+    os.unlink(eval_full)
+    tracked = subprocess.run(
+        ["git", "ls-files", "--error-unmatch", "--", eval_rel],
+        cwd=cwd,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        check=False,
+    )
+    return [eval_rel] if tracked.returncode == 0 else []
+
+
 def stage_ready_for_eval_and_commit(cwd: str, feature_id: str, evidence_note: str) -> str:
     feature_path = os.path.join(cwd, "feature_list.json")
     if not os.path.exists(feature_path):
@@ -614,13 +738,11 @@ def stage_ready_for_eval_and_commit(cwd: str, feature_id: str, evidence_note: st
         json.dump(data, handle, indent=2)
         handle.write("\n")
 
-    dirty = subprocess.check_output(
-        ["git", "status", "--porcelain"], cwd=cwd, text=True
-    ).strip()
-    if dirty:
-        subprocess.run(["git", "add", "-A"], cwd=cwd, check=True)
+    removed_eval_paths = _cleanup_stale_non_pass_evaluation(cwd, feature_id)
+    staged = stage_scoped_repo_changes(cwd, extra_paths=removed_eval_paths)
+    if staged:
         subprocess.run(
-            ["git", "commit", "-m", f"feat({feature_id}): stage ready-for-eval snapshot"],
+            ["git", "commit", "-q", "-m", f"feat({feature_id}): stage ready-for-eval snapshot"],
             cwd=cwd,
             check=True,
         )

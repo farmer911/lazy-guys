@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { validatePack } from '../.agents/skills/authoring-agent-knowledge/scripts/kb-cli.mjs';
 
 let cachedParseSync;
 function getViteParseSync() {
@@ -135,9 +136,9 @@ function commitExistsInGit(rootDir, sha) {
   }
 }
 
-function commitIsAncestorOfHead(rootDir, sha) {
+function commitIsAncestor(rootDir, ancestorSha, descendantSha = 'HEAD') {
   try {
-    execFileSync('git', ['merge-base', '--is-ancestor', sha, 'HEAD'], {
+    execFileSync('git', ['merge-base', '--is-ancestor', ancestorSha, descendantSha], {
       cwd: rootDir,
       stdio: 'ignore',
     });
@@ -145,6 +146,10 @@ function commitIsAncestorOfHead(rootDir, sha) {
   } catch {
     return false;
   }
+}
+
+function commitIsAncestorOfHead(rootDir, sha) {
+  return commitIsAncestor(rootDir, sha, 'HEAD');
 }
 
 function stripHashComments(raw) {
@@ -170,8 +175,9 @@ function validateHooks(rootDir, errors, hasGitRepo) {
     }
     if (parsed && typeof parsed === 'object') {
       const guard = parsed['repo-harness-guard'] ?? Object.values(parsed)[0] ?? {};
-      const requiredTools = ['write_file', 'edit_file', 'run_command'];
-      const hasAgentHookCmd = (entries, requireToolMatchers = false) =>
+      const preRequiredTools = ['write_file', 'edit_file', 'run_command', 'invoke_subagent'];
+      const postRequiredTools = ['write_file', 'edit_file', 'run_command'];
+      const hasAgentHookCmd = (entries, requiredTools = null) =>
         Array.isArray(entries) &&
         entries.some((entry) => {
           const wiresScript =
@@ -179,7 +185,7 @@ function validateHooks(rootDir, errors, hasGitRepo) {
             (Array.isArray(entry?.hooks) &&
               entry.hooks.some((h) => typeof h?.command === 'string' && /agent-hooks\.mjs/.test(h.command)));
           if (!wiresScript) return false;
-          if (!requireToolMatchers) return true;
+          if (!requiredTools) return true;
           if (typeof entry?.matcher !== 'string' || !entry.matcher.trim()) return false;
           try {
             const matcherRe = new RegExp(entry.matcher);
@@ -188,17 +194,17 @@ function validateHooks(rootDir, errors, hasGitRepo) {
             return false;
           }
         });
-      if (!hasAgentHookCmd(guard.PreToolUse, true)) {
+      if (!hasAgentHookCmd(guard.PreToolUse, preRequiredTools)) {
         errors.push(
-          '.agents/hooks.json PreToolUse must wire scripts/agent-hooks.mjs with matcher covering write_file, edit_file, and run_command'
+          '.agents/hooks.json PreToolUse must wire scripts/agent-hooks.mjs with matcher covering write_file, edit_file, run_command, and invoke_subagent'
         );
       }
-      if (!hasAgentHookCmd(guard.PostToolUse, true)) {
+      if (!hasAgentHookCmd(guard.PostToolUse, postRequiredTools)) {
         errors.push(
           '.agents/hooks.json PostToolUse must wire scripts/agent-hooks.mjs with matcher covering write_file, edit_file, and run_command'
         );
       }
-      if (!hasAgentHookCmd(guard.Stop, false)) {
+      if (!hasAgentHookCmd(guard.Stop, null)) {
         errors.push('.agents/hooks.json must wire Stop to scripts/agent-hooks.mjs');
       }
     }
@@ -523,7 +529,7 @@ function validateEvaluationFile(rootDir, feat, errors, hasGitRepo) {
   const evalPath = path.join(rootDir, 'evaluations', `${featId}.json`);
   if (!fs.existsSync(evalPath)) {
     errors.push(`Feature ${featId} is marked done without ${relPath.replace(/\\/g, '/')}`);
-    return;
+    return null;
   }
 
   let report;
@@ -531,13 +537,14 @@ function validateEvaluationFile(rootDir, feat, errors, hasGitRepo) {
     report = JSON.parse(fs.readFileSync(evalPath, 'utf8'));
   } catch (err) {
     errors.push(`${relPath} is not valid JSON: ${err.message}`);
-    return;
+    return null;
   }
 
   if (report.featureId !== featId) {
     errors.push(`${relPath}: featureId "${report.featureId}" does not match "${featId}"`);
   }
   const commit = String(report.evaluatedCommit ?? '');
+  let verifiedGitAncestorCommit = null;
   if (!/^[0-9a-f]{7,40}$/i.test(commit)) {
     errors.push(`${relPath}: evaluatedCommit must be a 7-40 char git commit SHA`);
   } else {
@@ -551,6 +558,8 @@ function validateEvaluationFile(rootDir, feat, errors, hasGitRepo) {
         errors.push(`${relPath}: evaluatedCommit "${commit}" does not exist in git history`);
       } else if (!commitIsAncestorOfHead(rootDir, commit)) {
         errors.push(`${relPath}: evaluatedCommit "${commit}" is not an ancestor of HEAD`);
+      } else {
+        verifiedGitAncestorCommit = commit;
       }
     }
   }
@@ -594,6 +603,122 @@ function validateEvaluationFile(rootDir, feat, errors, hasGitRepo) {
       errors.push(`${relPath}: rubric.${key} must be between ${MIN_RUBRIC_SCORE} and 10 (got ${score})`);
     }
   }
+  return verifiedGitAncestorCommit;
+}
+
+function fileHasActiveTestCall(raw, relPath) {
+  const parseSync = getViteParseSync();
+  if (!parseSync) {
+    return /\b(?:it|test)\s*\(/.test(raw);
+  }
+  const parsed = parseSync(relPath, raw);
+  if (Array.isArray(parsed.errors) && parsed.errors.length > 0) return false;
+  let found = false;
+  const SKIPPED_PROPS = new Set(['skip', 'todo', 'fixme', 'skipIf']);
+  const visit = (node) => {
+    if (found || !node || typeof node !== 'object') return;
+    if (node.type === 'CallExpression') {
+      const callee = node.callee?.type === 'ChainExpression' ? node.callee.expression : node.callee;
+      if (callee?.type === 'Identifier' && (callee.name === 'it' || callee.name === 'test')) {
+        found = true;
+        return;
+      }
+      if (
+        callee?.type === 'MemberExpression' &&
+        callee.object?.type === 'Identifier' &&
+        (callee.object.name === 'it' || callee.object.name === 'test')
+      ) {
+        const prop =
+          !callee.computed && callee.property?.type === 'Identifier'
+            ? callee.property.name
+            : null;
+        if (!prop || !SKIPPED_PROPS.has(prop)) {
+          found = true;
+          return;
+        }
+      }
+    }
+    for (const val of Object.values(node)) {
+      if (Array.isArray(val)) {
+        for (const item of val) visit(item);
+      } else if (val && typeof val === 'object') {
+        visit(val);
+      }
+    }
+  };
+  visit(parsed.program);
+  return found;
+}
+
+function validateWorkspaceTests(rootDir, errors) {
+  const PASS_NO_TESTS_RE = /--passWithNoTests\b|--pass-with-no-tests\b|\bpassWithNoTests\s*:\s*true\b/;
+  const pkgCandidates = [
+    path.join(rootDir, 'package.json'),
+    ...['api', 'web', 'e2e'].map((ws) => path.join(rootDir, 'apps', ws, 'package.json')),
+    ...walkFiles(rootDir, (name) => CONFIG_RE.test(name)),
+  ];
+  for (const candidate of pkgCandidates) {
+    if (!fs.existsSync(candidate)) continue;
+    const raw = fs.readFileSync(candidate, 'utf8');
+    if (PASS_NO_TESTS_RE.test(raw)) {
+      const rel = path.relative(rootDir, candidate).replace(/\\/g, '/');
+      errors.push(
+        `${rel} uses forbidden passWithNoTests / --pass-with-no-tests flag; every workspace must execute real tests`
+      );
+    }
+  }
+
+  for (const wsRel of ['apps/api', 'apps/web', 'apps/e2e']) {
+    const wsDir = path.join(rootDir, wsRel);
+    const wsPkgPath = path.join(wsDir, 'package.json');
+    if (!fs.existsSync(wsPkgPath)) continue;
+    const testFiles = walkFiles(wsDir, (name, full) => {
+      if (name.endsWith('.d.ts') || !TS_SOURCE_RE.test(name)) return false;
+      const rel = path.relative(rootDir, full).replace(/\\/g, '/');
+      return TEST_FILE_RE.test(rel);
+    });
+    const hasActiveCase = testFiles.some((full) => {
+      const rel = path.relative(rootDir, full).replace(/\\/g, '/');
+      return fileHasActiveTestCall(fs.readFileSync(full, 'utf8'), rel);
+    });
+    if (testFiles.length === 0 || !hasActiveCase) {
+      errors.push(`${wsRel} must contain at least one test file with an active it()/test() case`);
+    }
+  }
+}
+
+function validateKnowledgePacks(rootDir, errors) {
+  const skillsRoot = path.join(rootDir, '.agents', 'skills');
+  if (!fs.existsSync(skillsRoot)) return;
+  const canonCliPath = path.join(
+    skillsRoot,
+    'authoring-agent-knowledge',
+    'scripts',
+    'kb-cli.mjs'
+  );
+  const canonBuf = fs.existsSync(canonCliPath) ? fs.readFileSync(canonCliPath) : null;
+
+  for (const entry of fs.readdirSync(skillsRoot, { withFileTypes: true })) {
+    if (!entry.isDirectory() || entry.name === 'authoring-agent-knowledge') continue;
+    const packDir = path.join(skillsRoot, entry.name);
+    const isKnowledgePack =
+      fs.existsSync(path.join(packDir, '.kbrc.json')) ||
+      fs.existsSync(path.join(packDir, 'guides', 'index.md'));
+    if (!isKnowledgePack) continue;
+
+    const packCliPath = path.join(packDir, 'scripts', 'kb-cli.mjs');
+    if (!fs.existsSync(packCliPath)) {
+      errors.push(`.agents/skills/${entry.name}/scripts/kb-cli.mjs is missing`);
+    } else if (canonBuf && Buffer.compare(canonBuf, fs.readFileSync(packCliPath)) !== 0) {
+      errors.push(
+        `.agents/skills/${entry.name}/scripts/kb-cli.mjs must stay byte-identical to .agents/skills/authoring-agent-knowledge/scripts/kb-cli.mjs`
+      );
+    }
+
+    for (const packErr of validatePack(packDir)) {
+      errors.push(`.agents/skills/${entry.name}: ${packErr}`);
+    }
+  }
 }
 
 function validatePackageScripts(rootDir, errors) {
@@ -626,6 +751,7 @@ export function validateHarness(rootDir) {
   validateGitTrackedSecrets(rootDir, errors, hasGitRepo);
   validateDockerCompose(rootDir, errors);
   validatePackageScripts(rootDir, errors);
+  validateWorkspaceTests(rootDir, errors);
   validateStitchManifest(rootDir, errors);
 
   const ciPath = path.join(rootDir, '.github', 'workflows', 'ci.yml');
@@ -684,6 +810,7 @@ export function validateHarness(rootDir) {
         };
 
           const activeIds = [];
+          const verifiedDoneCommits = [];
           for (const feat of parsed.features) {
             if (!feat.id || !feat.name || !feat.description || !Array.isArray(feat.dependencies)) {
               errors.push(`Invalid feature entry schema: ${JSON.stringify(feat.id ?? feat)}`);
@@ -708,13 +835,49 @@ export function validateHarness(rootDir) {
               if (!feat.evidence || !String(feat.evidence).trim()) {
                 errors.push(`Feature ${feat.id} is marked done without verification evidence`);
               }
-              validateEvaluationFile(rootDir, feat, errors, hasGitRepo);
+              const evalCommit = validateEvaluationFile(rootDir, feat, errors, hasGitRepo);
+              if (evalCommit) verifiedDoneCommits.push(evalCommit);
             }
           }
           if (activeIds.length > 1) {
             errors.push(
               `One feature at a time violated: multiple active features in feature_list.json (${activeIds.join(', ')})`
             );
+          }
+
+          if (hasGitRepo && activeIds.length === 0 && verifiedDoneCommits.length > 0) {
+            let tipCommit = verifiedDoneCommits[0];
+            for (const c of verifiedDoneCommits.slice(1)) {
+              if (commitIsAncestor(rootDir, tipCommit, c)) {
+                tipCommit = c;
+              }
+            }
+            try {
+              const committedDiff = execFileSync(
+                'git',
+                ['diff', '--name-only', `${tipCommit}..HEAD`, '--', 'apps/', 'db/', 'specs/contracts/'],
+                { cwd: rootDir, encoding: 'utf8' }
+              )
+                .split(/\r?\n/)
+                .filter(Boolean);
+              const stagedDiff = execFileSync(
+                'git',
+                ['diff', '--cached', '--name-only', '--', 'apps/', 'db/', 'specs/contracts/'],
+                { cwd: rootDir, encoding: 'utf8' }
+              )
+                .split(/\r?\n/)
+                .filter(Boolean);
+              const prodModified = [...new Set([...committedDiff, ...stagedDiff])].filter(
+                (f) => !/(?:^|\/)(?:AGENTS|README)\.md$/i.test(f)
+              );
+              if (prodModified.length > 0) {
+                errors.push(
+                  `Stale done evaluation: production files modified after latest evaluatedCommit "${tipCommit}" (${prodModified.slice(0, 3).join(', ')}) while no feature is in-progress or ready-for-eval; move the affected feature to ready-for-eval and re-evaluate`
+                );
+              }
+            } catch {
+              // Ignore partial git history edge cases
+            }
           }
 
           const evalDir = path.join(rootDir, 'evaluations');
@@ -858,11 +1021,12 @@ function validateSkillsIntegrity(rootDir, errors) {
     }
   }
 
-  for (const skillFile of walkFiles(skillsRoot, (name) => name === 'SKILL.md')) {
-    const raw = fs.readFileSync(skillFile, 'utf8');
-    const relSkill = path.relative(rootDir, skillFile).replace(/\\/g, '/');
+  for (const skillMdFile of walkFiles(skillsRoot, (name) => name.endsWith('.md'))) {
+    const relSkill = path.relative(rootDir, skillMdFile).replace(/\\/g, '/');
+    if (relSkill.includes('/guides/')) continue;
+    const raw = fs.readFileSync(skillMdFile, 'utf8');
     const withoutCodeBlocks = raw.replace(/```[\s\S]*?```/g, '');
-    const SKILL_DIRECTIVE_RE = /\b(?:load|invoke|use)\s+`([a-z0-9]+(?:-[a-z0-9]+)+)`/gi;
+    const SKILL_DIRECTIVE_RE = /\b(?:load|invoke|use|paired with)\s+`([a-z0-9]+(?:-[a-z0-9]+)+)`/gi;
     for (const dirMatch of withoutCodeBlocks.matchAll(SKILL_DIRECTIVE_RE)) {
       const targetSkill = dirMatch[1];
       if (!installedSkills.has(targetSkill)) {
@@ -936,6 +1100,7 @@ function validateSkillsIntegrity(rootDir, errors) {
 }
 
   validateSkillsIntegrity(rootDir, errors);
+  validateKnowledgePacks(rootDir, errors);
 
   for (const cfgFile of walkFiles(rootDir, (name) => CONFIG_RE.test(name))) {
     const raw = fs.readFileSync(cfgFile, 'utf8');

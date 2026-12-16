@@ -2,13 +2,19 @@
 
 ## Current State
 
-**Last Updated:** 2026-12-05 18:55
+**Last Updated:** 2026-12-16 22:30
 **Active Feature:** `feat-001` — 1-to-1 Electric Cobalt Studio Stitch UI & Zero-Fake Data Fidelity (`ready-for-eval`)
 **Approved Design Ground Truth:** Stitch `Portfolio Demo 01 — Electric Cobalt Studio` (`projects/15082605221977705976`, 35 screens)
 
 ## Status
 
 ### What's Done
+
+- [x] **4-Cluster Tier-S Testing, Evidence, Evaluator & Workflow Hardening:**
+  - **Cluster 1 (Testing Trophy & Anti-`--passWithNoTests`):** Restored 17 real-PostgreSQL API integration tests (`apps/api/src/__tests__/{portfolio,features}.test.ts` + sequential ESM `apps/api/vitest.config.ts`), stripped `--passWithNoTests` / `--pass-with-no-tests` from `apps/{api,web,e2e}/package.json`, added mechanical `validateWorkspaceTests` in `scripts/check-harness.mjs` banning `passWithNoTests` and 0-test workspaces, and added `HTTP >= 500` response listener in `apps/e2e/tests/portfolio.spec.ts`.
+  - **Cluster 2 (Path-Aware Execution Evidence Gate & Structured Transcript Exit Codes):** Upgraded `scripts/agent-hooks.mjs` from single `lastCodeEditSeq` to path-aware `dirtyDomains` (`api`, `web`, `e2e`, `scripts`, `workflows`, `contracts`) + `verifyRuns` so bare `npm run typecheck` cannot clear runtime/hook/workflow edits; prioritized structured numeric `entry.exit_code` over stdout regex in `readCommandExitStatusFromTranscript`; narrowed `npx playwright` pattern to `npx playwright test`.
+  - **Cluster 3 (Transcript-Verified Evaluator `PASS`, Anti-Coaching & Stale Evaluation Invalidation):** Added `PreToolUse` transcript verification requiring `>= 1` `exit_code: 0` live probe or `browser` subagent call before allowing Evaluator `"verdict": "PASS"` writes (always allowing `"FAIL"`), wired `invoke_subagent` into `.agents/hooks.json` `PreToolUse` to block Generator prompt-coaching, and invalidated stale `"done"` evaluations in `scripts/check-harness.mjs` when `apps/`, `db/`, or `specs/contracts/` change after the latest `evaluatedCommit` while no feature is active.
+  - **Cluster 4 (Workspace Write Lock, PowerShell Guards, KB Gate & Role-DAG Workflows):** Locked `write_file`/`edit_file` to workspace root and conversation brain artifacts, blocked `$env:GIT_CONFIG_*`, `cmd /c set GIT_CONFIG_*`, PowerShell mutation aliases (`sc`, `ac`, `ri`, `rmdir /s`), and `[System.IO.File]`, wired `validateKnowledgePacks` + `references/*.md` ghost-skill checks into `scripts/check-harness.mjs`, and added `assert_feature_ready_to_start`, `TECH_LEAD_INIT_SCHEMA`, allowlist-scoped git staging (`stage_scoped_repo_changes`), and stale `FAIL` evaluation cleanup across `.agents/workflows/*.py` and `.agents/skills/tech-lead-contract/SKILL.md`.
 
 - [x] **Cross-Platform (Windows + macOS/Linux) Harness Hardening & Self-Contained Skills:**
   - Added `.agents/skills/test-driven-development/SKILL.md` and `.agents/skills/writing-skills/SKILL.md`, registered both in `.agents/skills/using-superpowers/SKILL.md`, and added a mechanical ghost-skill reference gate in `scripts/check-harness.mjs`.

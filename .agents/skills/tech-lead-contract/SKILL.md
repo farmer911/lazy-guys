@@ -27,13 +27,14 @@ node .agents/skills/arch-kb/scripts/kb-cli.mjs retrieve "<guide-id>" --dir .agen
 ```
 
 - Consult `arch-kb` for canonical response envelopes & `<= 1`-hop DTO/Zod composition, stateless horizontal scaling vs measured infra triggers, PostgreSQL composite index column ordering (`equality -> sort -> id`) & non-transactional `CONCURRENTLY` rules, and blast-radius triage.
-- **Strict JSON Output Hygiene:** When invoked as `[AGENT_ROLE: tech-lead]` under `TECH_LEAD_CONTRACT_SCHEMA`, `TECH_LEAD_TRIAGE_SCHEMA`, or `BUGFIX_TRIAGE_SCHEMA`, **omit** all `### Knowledge Guidance Applied` prose citations from your final response so strict JSON serialization never breaks.
+- **Strict JSON Output Hygiene:** When invoked as `[AGENT_ROLE: tech-lead]` under `TECH_LEAD_INIT_SCHEMA`, `TECH_LEAD_CONTRACT_SCHEMA`, `TECH_LEAD_TRIAGE_SCHEMA`, or `BUGFIX_TRIAGE_SCHEMA`, **omit** all `### Knowledge Guidance Applied` prose citations from your final response so strict JSON serialization never breaks.
 
 ## Required Contract Deliverable (`specs/contracts/<feat-id>.ts`)
 
 Define pure TypeScript interfaces, `zod` request/DTO schemas, and canonical envelopes from `specs/contracts/common.ts` (lean `ponytail` minimalism—zero speculative abstractions):
 - Exact HTTP method, route path, query params, `zod` request schema, success envelope (`ApiSuccessResponse<T>`, `ApiListResponse<T>`, `CursorPageResponse<T>`), and `ApiErrorResponse` (`400`/`404`/`500`).
 - 1-to-1 field mapping from `designs/screens/*.html` to `db/schema.sql` columns (with UTC-safe `YYYY-MM-DD` strings for dates, `number` for numeric metrics, `<= 1` `extends` hop within the same trust boundary, and separate schemas across `public` vs `admin` boundaries).
+- **Mandatory Post-Edit Verification:** After writing or updating `specs/contracts/*.ts`, always run `npm run typecheck` (and if `db/schema.sql` was updated, run `node scripts/init.mjs --skip-install` or `./init.sh`) with exit code `0` before returning so the path-aware Execution Evidence Gate passes.
 
 ## Escalation Triage Protocol (`BE / FE -> Tech Lead`)
 
@@ -60,6 +61,6 @@ When triaging a QA `FAIL` or bug report, inspect `db/schema.sql`, `specs/contrac
 
 - Recommending optional-field UI hiding or hardcoded React fallbacks to paper over missing API data
 - Classifying an escalation or bugfix without reading `db/schema.sql` and `specs/contracts/` first
-- Appending markdown citation prose outside JSON when returning `TECH_LEAD_CONTRACT_SCHEMA`, `TECH_LEAD_TRIAGE_SCHEMA`, or `BUGFIX_TRIAGE_SCHEMA`
+- Appending markdown citation prose outside JSON when returning `TECH_LEAD_INIT_SCHEMA`, `TECH_LEAD_CONTRACT_SCHEMA`, `TECH_LEAD_TRIAGE_SCHEMA`, or `BUGFIX_TRIAGE_SCHEMA`
 - Editing `apps/web/`, `apps/api/`, `specs/prd.md`, or `evaluations/` yourself
 - Adding speculative endpoints, Redis/queue layers, or columns not required by `specs/prd.md` and `designs/`
