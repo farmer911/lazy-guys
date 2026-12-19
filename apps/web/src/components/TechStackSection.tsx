@@ -17,10 +17,18 @@ export const TechStackSection = ({ techStacks, isLoading = false }: TechStackSec
   const selectedCategory = usePortfolioStore((state) => state.selectedCategory);
   const setSelectedCategory = usePortfolioStore((state) => state.setSelectedCategory);
 
-  const uniqueCategories = Array.from(new Set(techStacks.map((item) => item.category)));
+  const categoryCounts = new Map<string, number>();
+  for (const item of techStacks) {
+    categoryCounts.set(item.category, (categoryCounts.get(item.category) ?? 0) + 1);
+  }
+
   const chipOptions: FilterChipOption[] = [
     { value: 'All', label: t.experience.allCategories, count: techStacks.length },
-    ...uniqueCategories.map((cat) => ({ value: cat, label: cat })),
+    ...Array.from(categoryCounts.entries()).map(([cat, count]) => ({
+      value: cat,
+      label: cat,
+      count,
+    })),
   ];
 
   const filtered =
@@ -30,7 +38,7 @@ export const TechStackSection = ({ techStacks, isLoading = false }: TechStackSec
 
   return (
     <Card data-testid="skillset-matrix-card">
-      <CardContent className="space-y-5 pt-6">
+      <CardContent className="space-y-4">
         {isLoading ? (
           <div className="space-y-3" aria-busy="true" aria-label={t.experience.loadingTechAria}>
             <Skeleton className="h-9 w-full" />
@@ -40,12 +48,22 @@ export const TechStackSection = ({ techStacks, isLoading = false }: TechStackSec
           </div>
         ) : (
           <>
-            <FilterChipRail
-              ariaLabel={t.experience.filterTechAria}
-              options={chipOptions}
-              selected={selectedCategory}
-              onSelect={setSelectedCategory}
-            />
+            <div className="space-y-3 border-b border-outline-variant/25 pb-4">
+              <FilterChipRail
+                ariaLabel={t.experience.filterTechAria}
+                options={chipOptions}
+                selected={selectedCategory}
+                onSelect={setSelectedCategory}
+              />
+              <div className="flex items-center justify-between gap-2 font-mono text-[11px] text-on-surface-variant">
+                <span>{t.experience.showingSkills(filtered.length, techStacks.length)}</span>
+                {selectedCategory !== 'All' && (
+                  <span className="rounded bg-surface-container px-2 py-0.5 font-semibold text-primary">
+                    {selectedCategory}
+                  </span>
+                )}
+              </div>
+            </div>
 
             {filtered.length === 0 ? (
               <p className="text-sm text-on-surface-variant">{t.experience.noTechInCategory}</p>
@@ -54,24 +72,38 @@ export const TechStackSection = ({ techStacks, isLoading = false }: TechStackSec
                 {filtered.map((tech) => (
                   <div
                     key={tech.id}
-                    className="flex flex-col gap-2 rounded-xl bg-surface-low p-3.5 transition-transform hover:-translate-y-0.5"
+                    className="flex flex-col gap-2.5 rounded-xl bg-surface-low p-3.5 transition-transform hover:-translate-y-0.5"
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-headline text-xs font-bold text-on-surface sm:text-sm">
-                        {tech.name}
-                      </span>
-                      <span className="font-mono text-[11px] font-semibold text-primary">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-headline text-xs font-bold text-on-surface sm:text-sm">
+                          {tech.name}
+                        </span>
+                        {selectedCategory === 'All' && (
+                          <span
+                            data-testid="skill-category-badge"
+                            className="rounded-md bg-surface-container px-2 py-0.5 font-mono text-[10px] font-medium text-on-surface-variant"
+                          >
+                            {tech.category}
+                          </span>
+                        )}
+                      </div>
+                      <span className="shrink-0 font-mono text-[11px] font-semibold text-primary">
                         {t.experience.yearsUnit(tech.years_exp)} • {tech.proficiency}%
                       </span>
                     </div>
-                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-container">
+                    <div
+                      role="progressbar"
+                      aria-label={tech.name}
+                      aria-valuenow={tech.proficiency}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      className="h-1.5 w-full overflow-hidden rounded-full bg-surface-container"
+                    >
                       <div
                         className="h-full rounded-full bg-primary transition-all"
                         style={{ width: `${tech.proficiency}%` }}
                       />
-                    </div>
-                    <div className="flex justify-between font-mono text-[11px] text-on-surface-variant">
-                      <span>{tech.category}</span>
                     </div>
                   </div>
                 ))}

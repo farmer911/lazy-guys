@@ -61,7 +61,7 @@ export const HomePage = ({
             <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
               {profile.achievements.map((item) => (
                 <Card key={item}>
-                  <CardContent className="pt-6 text-sm leading-relaxed text-on-surface-variant">
+                  <CardContent className="text-sm leading-relaxed text-on-surface-variant">
                     {item}
                   </CardContent>
                 </Card>
@@ -97,7 +97,7 @@ export const HomePage = ({
           </div>
         ) : featuredProjects.length === 0 ? (
           <Card>
-            <CardContent className="pt-6 text-sm text-on-surface-variant">
+            <CardContent className="text-sm text-on-surface-variant">
               {t.home.noProjectsYet}
             </CardContent>
           </Card>

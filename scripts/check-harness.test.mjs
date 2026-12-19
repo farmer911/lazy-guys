@@ -175,7 +175,7 @@ function makeTempFixture() {
   );
   fs.writeFileSync(
     path.join(dir, '.githooks', 'pre-push'),
-    '#!/usr/bin/env bash\nnpm run check:harness\nnpm run typecheck\nnpm run test:unit\nnpm run build\n',
+    '#!/usr/bin/env bash\nnpm run check:harness\nnpm run typecheck\nnpm run test:unit\nnpm run build\nnpm run test:e2e\n',
     { mode: 0o755 }
   );
   fs.mkdirSync(path.join(dir, '.github', 'workflows'), { recursive: true });
@@ -1285,6 +1285,52 @@ test('Self-Evolve Package Script Gate: requires root preview:web production buil
       })
     );
     assert.deepEqual(validateHarness(dir), []);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('Self-Evolve UI Primitive Spacing Guard: blocks breakpoint zero-spacing resets in apps/web/src/components/ui/*.tsx while allowing relational slot selectors', () => {
+  const dir = makeTempFixture();
+  const uiDir = path.join(dir, 'apps', 'web', 'src', 'components', 'ui');
+  fs.mkdirSync(uiDir, { recursive: true });
+  try {
+    fs.writeFileSync(
+      path.join(uiDir, 'card.tsx'),
+      [
+        "import * as React from 'react';",
+        'export const CardContent = ({ className = "" }: React.HTMLAttributes<HTMLDivElement>) => (',
+        '  <div className={`p-5 pt-0 sm:p-6 sm:pt-0 ${className}`} />',
+        ');',
+      ].join('\n')
+    );
+    const trapErrors = validateHarness(dir);
+    assert.match(
+      trapErrors.join('\n'),
+      /components\/ui\/card\.tsx.*sm:pt-0/i,
+      `expected UI primitive breakpoint zero-spacing trap error, got: ${trapErrors.join('\n')}`
+    );
+
+    // Negative control: relational slot selector [[data-slot=card-header]+&]:pt-0 without sm:pt-0 passes cleanly
+    fs.writeFileSync(
+      path.join(uiDir, 'card.tsx'),
+      [
+        "import * as React from 'react';",
+        'export const CardContent = ({ className = "" }: React.HTMLAttributes<HTMLDivElement>) => (',
+        '  <div data-slot="card-content" className={`p-5 sm:p-6 [[data-slot=card-header]+&]:pt-0 ${className}`} />',
+        ');',
+      ].join('\n')
+    );
+    assert.deepEqual(validateHarness(dir), []);
+
+    // Pre-push hook must also enforce npm run test:e2e so 2D Chromium geometry checks cannot be skipped before push
+    fs.writeFileSync(
+      path.join(dir, '.githooks', 'pre-push'),
+      '#!/usr/bin/env bash\nnpm run check:harness\nnpm run typecheck\nnpm run test:unit\nnpm run build\n',
+      { mode: 0o755 }
+    );
+    const prePushErrors = validateHarness(dir);
+    assert.match(prePushErrors.join('\n'), /pre-push.*test:e2e/i);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

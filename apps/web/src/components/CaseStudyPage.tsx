@@ -89,7 +89,7 @@ export const CaseStudyPage = ({ projects }: CaseStudyPageProps) => {
         </div>
       ) : !resolvedProject ? (
         <Card>
-          <CardContent className="space-y-4 pt-6">
+          <CardContent className="space-y-4">
             <p className="text-sm text-on-surface-variant">{t.caseStudy.notFound}</p>
             <Link to="/projects" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
               <ArrowLeft className="h-4 w-4" />
@@ -154,7 +154,7 @@ export const CaseStudyPage = ({ projects }: CaseStudyPageProps) => {
               <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                 {resolvedProject.impact_metrics.map((metric) => (
                   <Card key={metric.label}>
-                    <CardContent className="space-y-2 pt-6">
+                    <CardContent className="space-y-2">
                       <span className="font-mono text-xs font-semibold uppercase tracking-wider text-primary">
                         {metric.label}
                       </span>
@@ -262,7 +262,7 @@ export const CaseStudyPage = ({ projects }: CaseStudyPageProps) => {
               <section id="bottleneck" className="space-y-4">
                 <SectionHeader eyebrow={t.caseStudy.ch1Eyebrow} title={t.caseStudy.ch1Title} />
                 <Card>
-                  <CardContent className="pt-6 text-sm leading-relaxed text-on-surface-variant sm:text-base">
+                  <CardContent className="text-sm leading-relaxed text-on-surface-variant sm:text-base">
                     {cs?.bottleneck || resolvedProject.summary}
                   </CardContent>
                 </Card>
@@ -388,7 +388,7 @@ export const CaseStudyPage = ({ projects }: CaseStudyPageProps) => {
                   icon={<CheckCircle2 className="h-5 w-5 text-status-ok" />}
                 />
                 <Card>
-                  <CardContent className="flex flex-col gap-4 pt-6 sm:flex-row sm:items-center sm:justify-between">
+                  <CardContent className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                     <p className="text-sm leading-relaxed text-on-surface-variant">
                       {cs?.nextSteps || t.caseStudy.nextStepsFallback}
                     </p>

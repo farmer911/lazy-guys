@@ -11,5 +11,5 @@ Consult `.agents/skills/qa-kb/SKILL.md` (`kb-cli.mjs search` / `retrieve`) befor
 
 ## 3. Programmatic Runtime, Viewport & Adversarial Probes
 - **Error Collectors**: Wire `page.on('console')` (`console.error`), `page.on('pageerror')`, and unexpected `>= 500` response listeners in `beforeEach`/`afterEach` and assert `expect(errors).toEqual([])`.
-- **Responsive Overflow**: Assert `document.documentElement.scrollWidth <= window.innerWidth` in code on both Desktop (`1280x800`) and Mobile (`375x812`).
+- **Responsive Overflow & 2D Box-Model Geometry**: Assert `document.documentElement.scrollWidth <= window.innerWidth`, `>= 12px` card border-inset clearance on all visible controls/text inside `.surface-card` / `.surface-card-interactive`, and zero 2D bounding-box overlap between peer interactive controls across Desktop (`1280x800`), Tablet (`768x1024`), and Mobile (`375x812`) in both Light/Dark and `EN`/`VI`.
 - **Adversarial UX**: Probe whitespace-only `"   "` strings, `500`-char unbroken token wrapping, rapid double-submit disabling, IME `isComposing` `Enter` guards, and non-destructive `400`/`500` error states that preserve typed user inputs.

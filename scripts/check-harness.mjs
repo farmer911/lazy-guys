@@ -68,6 +68,7 @@ const GIT_HOOK_REQUIRED_COMMANDS = {
     'npm run typecheck',
     'npm run test:unit',
     'npm run build',
+    'npm run test:e2e',
   ],
 };
 const REQUIRED_TSCONFIG_FLAGS = [
@@ -1111,9 +1112,60 @@ function validateSkillsIntegrity(rootDir, errors) {
     }
   }
 
+function validateUiPrimitiveSpacingHygiene(rootDir, errors) {
+  const uiDir = path.join(rootDir, 'apps', 'web', 'src', 'components', 'ui');
+  const BREAKPOINT_ZERO_PAD_RE = /\b((?:sm|md|lg|xl|2xl):p(?:[trblxyse])?-0)\b/;
+  for (const srcPath of walkFiles(uiDir, (name) => TS_SOURCE_RE.test(name))) {
+    if (srcPath.endsWith('.d.ts')) continue;
+    const rel = path.relative(rootDir, srcPath).replace(/\\/g, '/');
+    if (TEST_FILE_RE.test(rel)) continue;
+
+    const raw = fs.readFileSync(srcPath, 'utf8');
+    const parseSync = getViteParseSync();
+    if (!parseSync) {
+      errors.push(`${rel}: AST verification skipped because "vite" is not installed (run npm install)`);
+      continue;
+    }
+    const parsed = parseSync(rel, raw);
+    if (Array.isArray(parsed.errors) && parsed.errors.length > 0) {
+      errors.push(`${rel}: syntax error prevented AST verification (${parsed.errors[0].message})`);
+      continue;
+    }
+
+    const visit = (node) => {
+      if (!node || typeof node !== 'object') return;
+      const strVal =
+        node.type === 'Literal' && typeof node.value === 'string'
+          ? node.value
+          : node.type === 'TemplateElement'
+            ? (node.value?.cooked ?? node.value?.raw ?? '')
+            : null;
+      if (typeof strVal === 'string') {
+        const match = strVal.match(BREAKPOINT_ZERO_PAD_RE);
+        if (match) {
+          const line = offsetToLine(raw, node.start ?? 0);
+          errors.push(
+            `${rel}:${line} uses forbidden breakpoint zero-spacing reset "${match[1]}" in shared UI primitive (defeats tailwind-merge unprefixed overrides; use symmetric padding + data-slot adjacency selector instead)`
+          );
+        }
+      }
+      for (const value of Object.values(node)) {
+        if (Array.isArray(value)) {
+          for (const item of value) visit(item);
+        } else if (value && typeof value === 'object') {
+          visit(value);
+        }
+      }
+    };
+
+    visit(parsed.program);
+  }
+}
+
   validateTsconfigs(rootDir, errors);
   validateCodeHygiene(rootDir, errors);
   validateFrontendArrowFunctions(rootDir, errors);
+  validateUiPrimitiveSpacingHygiene(rootDir, errors);
 
   return errors;
 }

@@ -33,7 +33,8 @@ export const FilterChipRail = ({
             variant={isActive ? 'default' : 'outline'}
             onClick={() => onSelect(opt.value)}
             className={cn(
-              'shrink-0 rounded-full px-3.5',
+              'shrink-0 rounded-full',
+              typeof opt.count === 'number' ? 'pl-3.5 pr-2' : 'px-3.5',
               isActive ? 'shadow-sm' : 'bg-surface-lowest'
             )}
           >

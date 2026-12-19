@@ -31,7 +31,7 @@ export const ExperienceSection = ({
   if (experiences.length === 0) {
     return (
       <Card>
-        <CardContent className="pt-6 text-sm text-on-surface-variant">
+        <CardContent className="text-sm text-on-surface-variant">
           {t.experience.noExpFound}
         </CardContent>
       </Card>

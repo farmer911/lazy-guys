@@ -2,7 +2,7 @@
 
 ## Current State
 
-**Last Updated:** 2026-12-16 22:30
+**Last Updated:** 2026-12-19 13:50
 **Active Feature:** `feat-001` — 1-to-1 Electric Cobalt Studio Stitch UI & Zero-Fake Data Fidelity (`ready-for-eval`)
 **Approved Design Ground Truth:** Stitch `Portfolio Demo 01 — Electric Cobalt Studio` (`projects/15082605221977705976`, 35 screens)
 
@@ -35,11 +35,28 @@
 - [x] **Zero-Dep Static UI Internationalization (`EN` / `VI`) Across All 5 Routes (`apps/web/src/i18n/translations.ts`, `usePortfolioStore.ts`, `index.html`, 15 UI components):**
   - Added compile-time-enforced `en`/`vi` dictionary (`typeof en`), `localStorage['lg-lang']` + `<html lang>` pre-paint & live sync, desktop `radiogroup` (`EN`/`VI`) + `44x44px` mobile quick toggle + `aria-pressed` drawer switcher in `Navbar`, UTC-safe `formatExperienceDate` (`Thg 1, 2024 — Hiện tại`), and reactive Zod v4 validation alert translation in `ContactForm` (preserving `specs/contracts/portfolio.ts` and dynamic DB records).
   - Passed independent `Senior i18n Code Reviewer` pass (fixed all 3 Important findings via RED -> GREEN TDD) with `15/15` Web RTL tests and `5/5` Playwright E2E specs (`0` overflow across `1280x800`, `768x1024`, `375x812` in Light & Dark for both `en` and `vi`).
+- [x] **3-Layer Mechanical UI Geometry Defense & Compositional `Card` / `Skillset Matrix` Fix (`self-evolve`):**
+  - Refactored `apps/web/src/components/ui/card.tsx` to symmetric `p-5 sm:p-6` with `data-slot="card-header"` + `[[data-slot=card-header]+&]:pt-0` adjacency collapse (fixing all 10 headerless `CardContent` `sm:pt-0` border-bleed bugs) and upgraded `TechStackSection` + `FilterChipRail` UX (per-category counts, balanced badge padding, active filter counter, 2-tier skill rows without redundant category repetition, and ARIA `progressbar`).
+  - Added `validateUiPrimitiveSpacingHygiene` to `scripts/check-harness.mjs` (blocking breakpoint zero-spacing resets in `components/ui/*.tsx`), added `collectLayoutGeometryViolations` (`>= 12px` card border-inset clearance + zero 2D interactive sibling overlap across 60 `EN`/`VI` × `Light`/`Dark` × `1280/768/375` page renders) in `apps/e2e/tests/portfolio.spec.ts`, and enforced `npm run test:e2e` in `.githooks/pre-push`.
+
+- [x] **Pull + Adversarial Harness Audit (2026-12-19):**
+  - Fast-forwarded `main` from `e4eab8c` to `e7bfd05` (2 commits: `df5f11e`, `e7bfd05`); preserved the local UI geometry stash and resolved conflicts in `.agents/STATE.md`, `feature_list.json`, `progress.md`, `session-handoff.md`. Fixed the merged `validateUiPrimitiveSpacingHygiene` crash (`parseSync is not defined`) by using `getViteParseSync()` and failing loudly on a missing parser or syntax error.
+  - Verified fresh: `./init.sh` exit 0 with **100 Node + 25 Python + 17 PostgreSQL API + 17 Web RTL tests** and 0 build warnings; `npm run test:e2e` **5/5**. GitHub CI run `49850959676` for `e7bfd05` is green. Playwright webServer stderr still carries Node `NO_COLOR`/`FORCE_COLOR` warnings.
+  - **Verdict: not Tier A+/S on anti-hallucination or agent enforcement.** The design is genuinely strong (role write locks, generator/evaluator split, evaluator rubric + SHA-ancestor evidence checks, CI/git hooks, 26 concise skills), but execution does not support an S claim in this host.
+  - **Critical host gap:** DeepSeek Harness 0.3.0-rc.4 exposes `write|edit|apply_patch|bash|subagent|workflow`; `.agents/hooks.json` matches Antigravity names `write_file|edit_file|run_command|invoke_subagent`. No hook log entry was written this session, so the runtime role/evaluator/evidence gates are inert here. The three `.agents/workflows/*.py` DAGs also cannot run on this host — the host has only a JS `workflow` tool and no `run_workflow`/Python runner (AGENTS.md's "3 Executable run_workflow" claim is stale for DSH).
+  - **Verified hook/evidence gaps (even on the Antigravity host):** real `<USER_REQUEST>` prompt envelope breaks the anchored role/evaluator regex; `evaluatorTranscriptHasPassingProbe` accepts a probe keyword plus any unrelated `exit_code: 0` (even split entries); anti-coaching is keyword-limited; `--passWithNoTests` on the command line clears the evidence gate (static ban only scans package/config files); stale-done checking skips unstaged/untracked edits and runs only when no feature is active.
+  - **Verified workflow gaps:** pre-staged out-of-allowlist files are committed by `stage_scoped_repo_changes`; `assert_feature_ready_to_start` accepts unknown/in-progress statuses; `finalize_done_after_eval` trusts a minimal evaluator payload and prefix SHA; committed git rename can move a file out of role scope; `run_mechanical_gate` only returns structured failure on timeout (missing executable raises).
+  - **Skill layer:** 26 skills / 88 files / 8,575 lines, all SKILL.md <= 250 (max 89). TDD (54 lines) and writing-skills (62 lines) are concise, routed and tailored. However independence, fresh context, live-probe coverage, TDD RED-first and STATE persistence are prose-only/self-attested; QA KB has three placeholder emails (`[EMAIL_*]`) in executable examples, stale Express 4 advice in be-kb, and external methodology names (UI/UX Pro Max, Impeccable, Vercel Web Design Guidelines) that are not vendored. AGENTS.md:21 "ask before writing the first test" conflicts with task-guardrail's no-stall instruction.
+  - **Anti-hallucination answer:** no harness can guarantee an agent never hallucinates. This repo materially reduces unverified completion claims (fresh gates, SHA-bound evaluator artifacts, evidence gate) but the decisive guarantees are not mechanically enforced on this host and are partly self-attested; treat its verdicts as evidence, not truth, and recheck live probes.
 
 ### What's Next
 
 1. Dispatch an Independent Evaluator subagent against committed `HEAD` to evaluate `feat-001` and write `evaluations/feat-001.json` (or refine any real portfolio copy/data the user supplies next).
+2. For the harness: wire a DSH-native hook/plugin (or translate tool names and prompt envelope) so the runtime gates actually fire; then close the verified evaluator-evidence, CLI `--passWithNoTests`, scoped-staging, and workflow pre-flight gaps before claiming Tier S.
+3. Resolve the AGENTS.md vs task-guardrail approval contradiction and remove or qualify the "executable run_workflow" claims for this host.
 
 ## Blockers / Risks
 
+- Running host (DeepSeek Harness) does not execute `.agents/hooks.json` and cannot run the Python `run_workflow` DAGs; runtime guard evidence in `.agents/logs/` is stale (last entry 2026-11-28, before this pull).
+- Even on Antigravity, prompt-envelope anchoring and evaluator-evidence transcript checks fail open (see audit above).
 - Note: If Docker PostgreSQL already held prior `analytics_daily_metrics` rows from earlier sessions, `db/seed.sql` no longer inserts them on fresh DBs, while existing local volumes keep prior rows until truncated/recreated.

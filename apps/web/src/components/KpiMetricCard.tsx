@@ -12,7 +12,7 @@ export const KpiMetricCard = ({ metric }: KpiMetricCardProps) => {
 
   return (
     <Card className="group h-full transition-shadow hover:shadow-xl">
-      <CardContent className="flex h-full flex-col justify-between gap-4 pt-6">
+      <CardContent className="flex h-full flex-col justify-between gap-4">
         <div>
           <div className="flex items-center justify-between gap-2">
             <span className="stat-kpi font-bold text-primary">{metric.value}</span>

@@ -34,7 +34,7 @@ export const ProjectsSection = ({
   if (projects.length === 0) {
     return (
       <Card>
-        <CardContent className="flex flex-wrap items-center justify-between gap-3 pt-6 text-sm text-on-surface-variant">
+        <CardContent className="flex flex-wrap items-center justify-between gap-3 text-sm text-on-surface-variant">
           <span>{t.projectsPage.noFilterMatch}</span>
           {onResetFilter && (
             <Button type="button" variant="outline" size="sm" onClick={onResetFilter}>

@@ -214,6 +214,8 @@ const en = {
     loadingTechAria: 'Loading tech stack',
     filterTechAria: 'Filter technologies by category',
     allCategories: 'All',
+    showingSkills: (shown: number, total: number): string =>
+      `Showing ${shown} of ${total} skills`,
     noTechInCategory: 'No technologies in this category.',
     yearsUnit: (years: number): string => `${years} Yrs`,
   },
@@ -532,6 +534,8 @@ const vi: Translations = {
     loadingTechAria: 'Đang tải kỹ năng',
     filterTechAria: 'Lọc kỹ năng theo nhóm',
     allCategories: 'Tất cả',
+    showingSkills: (shown: number, total: number): string =>
+      `Hiển thị ${shown} trên ${total} kỹ năng`,
     noTechInCategory: 'Không có công nghệ nào trong nhóm này.',
     yearsUnit: (years: number): string => `${years} năm`,
   },

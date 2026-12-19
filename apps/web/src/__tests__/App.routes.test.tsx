@@ -206,7 +206,7 @@ describe('AppRoutes (1-to-1 Stitch Pages & Zero-Fake Loading/Error Boundaries)',
     );
 
     const skillsetCard = screen.getByTestId('skillset-matrix-card');
-    await user.click(within(skillsetCard).getByRole('button', { name: /^database$/i }));
+    await user.click(within(skillsetCard).getByRole('button', { name: /^database\b/i }));
     expect(within(skillsetCard).getByText('PostgreSQL')).toBeInTheDocument();
     expect(within(skillsetCard).queryByText('React & TypeScript')).not.toBeInTheDocument();
   });
