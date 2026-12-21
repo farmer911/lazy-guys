@@ -1,5 +1,12 @@
 # Active Task State
 
+## Current Task (2026-12-21) — Plan authoring only
+**Goal:** Write a reviewable Vietnamese implementation plan for a model-agnostic, host-adaptive, fail-closed harness whose acceptance is “no unverified `done`/`PASS` across models and hosts” (not “zero hallucination in prose”).
+**Scope:** Documentation only; no harness/runtime implementation until the plan is reviewed.
+- [x] Task Step 1: Author `specs/plans/2026-12-21-model-agnostic-anti-hallucination-harness.md` with threat model, target architecture, WBS, acceptance criteria, rollout, and review decisions | Verify: file exists, relative links resolve
+- [x] Task Step 2: Link the plan from `.agents/STATE.md`, `progress.md`, and `session-handoff.md` | Verify: `npm run check:harness` exits 0
+- [x] Task Step 3: Commit the docs checkpoint and report final verification | Verify: clean worktree + commit hook pass
+
 ## Goal
 - **Local uncommitted work:** Establish a 3-layer mechanical UI geometry & spacing defense (`check-harness.mjs` static primitive spacing guard, Playwright 2D bounding-box border-inset & non-overlap invariants across 5 routes × 3 viewports × Light/Dark × EN/VI, and `.githooks/pre-push` enforcement), refactor `Card`/`CardContent` to compositional `data-slot` rules (eliminating manual `pt-6` traps), and upgrade `TechStackSection` (`Skillset Matrix`) + `FilterChipRail` UX.
 - **Pulled from origin/main (e7bfd05):** Implement all 4 Tier-S hardening clusters: restore real PostgreSQL API integration tests & ban `--passWithNoTests` / 0-test workspaces, enforce path-aware `dirtyDomains` + structured `entry.exit_code` in `agent-hooks.mjs`, enforce transcript-verified Evaluator `PASS` + `invoke_subagent` anti-coaching + stale evaluation invalidation, and harden `workflows/*.py` pre-flight, scoped git staging, and Tech Lead verification.

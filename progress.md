@@ -50,6 +50,7 @@
   - **Anti-hallucination answer:** no harness can guarantee an agent never hallucinates. This repo materially reduces unverified completion claims (fresh gates, SHA-bound evaluator artifacts, evidence gate) but the decisive guarantees are not mechanically enforced on this host and are partly self-attested; treat its verdicts as evidence, not truth, and recheck live probes.
 
 - [x] **Audit report persisted (2026-12-21):** Saved the full English report with an executive + detailed Vietnamese summary at [specs/audits/2026-12-19-harness-adversarial-audit.md](specs/audits/2026-12-19-harness-adversarial-audit.md). Verdict unchanged: **not Tier A+/S**; the report lists verified strengths, blocking host/runtime gaps, and S-grade requirements.
+- [x] **Model-agnostic anti-hallucination harness plan (2026-12-21):** Drafted [specs/plans/2026-12-21-model-agnostic-anti-hallucination-harness.md](specs/plans/2026-12-21-model-agnostic-anti-hallucination-harness.md) for review — threat model, trusted verifier/evidence ledger, verifier-owned state machine, DSH adapter, canonical protocol, bypass-closing tasks, cross-model conformance suite, acceptance criteria, rollout, and 8 review decisions. **Status: DRAFT, no harness code changed.**
 
 ### What's Next
 
