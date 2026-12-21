@@ -49,6 +49,8 @@
   - **Skill layer:** 26 skills / 88 files / 8,575 lines, all SKILL.md <= 250 (max 89). TDD (54 lines) and writing-skills (62 lines) are concise, routed and tailored. However independence, fresh context, live-probe coverage, TDD RED-first and STATE persistence are prose-only/self-attested; QA KB has three placeholder emails (`[EMAIL_*]`) in executable examples, stale Express 4 advice in be-kb, and external methodology names (UI/UX Pro Max, Impeccable, Vercel Web Design Guidelines) that are not vendored. AGENTS.md:21 "ask before writing the first test" conflicts with task-guardrail's no-stall instruction.
   - **Anti-hallucination answer:** no harness can guarantee an agent never hallucinates. This repo materially reduces unverified completion claims (fresh gates, SHA-bound evaluator artifacts, evidence gate) but the decisive guarantees are not mechanically enforced on this host and are partly self-attested; treat its verdicts as evidence, not truth, and recheck live probes.
 
+- [x] **Audit report persisted (2026-12-21):** Saved the full English report with an executive + detailed Vietnamese summary at [specs/audits/2026-12-19-harness-adversarial-audit.md](specs/audits/2026-12-19-harness-adversarial-audit.md). Verdict unchanged: **not Tier A+/S**; the report lists verified strengths, blocking host/runtime gaps, and S-grade requirements.
+
 ### What's Next
 
 1. Dispatch an Independent Evaluator subagent against committed `HEAD` to evaluate `feat-001` and write `evaluations/feat-001.json` (or refine any real portfolio copy/data the user supplies next).

@@ -17,6 +17,8 @@
 - [x] Pull + commit reconciliation: fast-forward to `e7bfd05`, resolved stash conflicts, fixed `validateUiPrimitiveSpacingHygiene` to use `getViteParseSync()`, fresh `./init.sh` (100 Node + 25 Python + 17 API + 17 Web) and `5/5` E2E
 - [x] Adversarial audit recorded in `progress.md`: **not Tier A+/S** — hooks inert on DSH 0.3.0-rc.4 (Antigravity tool-name matchers), no Python `run_workflow` runner on DSH, evaluator-evidence and workflow scoping gaps remain
 
+- [x] Audit report persisted at `specs/audits/2026-12-19-harness-adversarial-audit.md` (English full report + Vietnamese summary; 2026-12-21), linked from `progress.md` and `session-handoff.md`.
+
 ## Audit Outcome (2026-12-19)
 
 - Runtime `.agents/hooks.json` guards do not fire in this DeepSeek session; `.agents/logs/` has no entry from this session.
