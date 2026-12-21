@@ -2,8 +2,8 @@
 
 ## Current State
 
-**Last Updated:** 2026-12-21 11:42
-**Active Feature:** `feat-001` — 1-to-1 Electric Cobalt Studio Stitch UI & Zero-Fake Data Fidelity (`ready-for-eval`)
+**Last Updated:** 2026-12-21 13:05
+**Active Feature:** `feat-001` — 1-to-1 Electric Cobalt Studio Stitch UI & Zero-Fake Data Fidelity (`done`, Evaluator #5 PASS at `229d0dd`)
 **Approved Design Ground Truth:** Stitch `Portfolio Demo 01 — Electric Cobalt Studio` (`projects/15082605221977705976`, 35 screens)
 
 ## Status
@@ -79,9 +79,14 @@
   - **Unsubstantiated numbers removed from seed:** replaced KPI/impact/benchmark/achievement numbers (Lighthouse 100/100, 94% coverage, CLS 0.000, -45%, 14 ms, 4.2x, -32%, 50k+ DAU, 650 ms/18 ms, 168/114 kB, 15 ms) with qualitative claims; profile `achievements` and experience `highlights` now upsert into existing DB rows; `scripts/seed-content.test.mjs` guards no numeric claims.
   - **All legacy analytics cleaned:** seed now idempotently deletes `analytics_daily_metrics`/`_visitors`/`_pages` for the whole `2026-11-23..2026-11-28` legacy/E2E fixture window; after `./init.sh` only 3 real recent days remain (0 rows for legacy dates, 0 child rows).
   - **Verified:** `./init.sh` exit 0; `npm run test:unit` → **108 Node + 32 Python + 17 API + 20 Web RTL**; `npm run typecheck` exit 0; `npm run build` exit 0; `npm run test:e2e` **5/5**; `npm run check:harness` exit 0. feat-001 set `ready-for-eval` for **Evaluator #4** (previous FAIL artifact kept in git history at d88d4a4/d88d4a4^, removed before this round).
+- [x] **Evaluator #5 PASS → feat-001 DONE (2026-12-21):**
+  - Fresh independent evaluator #5 evaluated `229d0dd` and wrote `evaluations/feat-001.json` with **verdict PASS**, rubric functionalCompleteness 9, recruiterUxClarity 8, visualCraftResponsiveness 8, codeTestHygiene 7, blockingIssues []. Artifact committed at `bda01cb`.
+  - Live evidence: E2E 5/5; API 200s + 404 slug + 400 invalid inputs + valid POST 201; production-preview contrast 0 WCAG AA failures across 5 routes × 1280/375 × light/dark incl. `::placeholder`; CLS worst 0.0002; 14 rendered hrefs 200; no unsupported numeric claims; legacy analytics rows 0; VI 130-char name → `Họ và tên không được vượt quá 120 ký tự`; a11y/interaction checks pass.
+  - **feat-001 marked `done` citing `229d0dd`.** Evaluator #4 hit a provider quota (402) before writing an artifact and was superseded; evaluator #5 used `martllm/deepseek/deepseek-v4.1-flash-1214`.
+  - Residual non-blocking: placeholder/analytics regression guards are still source-text assertions (live gates cover the gaps); no pixel screenshot review because evaluator model had no image input.
 ### What's Next
 
-1. Dispatch **Evaluator #4** (fresh independent context) against the remediation #2 commit and write a new `evaluations/feat-001.json` verdict; only then mark `done`.
+1. `feat-001` is **done** (Evaluator #5 PASS at `229d0dd`, artifact `bda01cb`). Next: push `main` so protected CI runs; no further active feature.
 2. **Deferred (Phase 2, per Antigravity ROI review):** DSH adapter, signed ledger, state-machine API, canonical protocol, port 3 Python DAGs, multi-model canary. Revisit only if DSH becomes the daily host or the harness becomes a separate product.
 3. Residual known limit: local hooks do not fire on this DeepSeek host; protected `main` + CI is the trust root for merges.
 

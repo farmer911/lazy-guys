@@ -5,8 +5,8 @@
       "name": "1-to-1 Electric Cobalt Studio Stitch UI & Zero-Fake Data Fidelity",
       "description": "Implement 1-to-1 Electric Cobalt Studio UI (projects/15082605221977705976) across apps/web (Light/Dark tokens, Public Sans/Space Grotesk/Inter/JetBrains Mono typography, Navbar pill bar + segmented theme toggle + 44px mobile drawer, Home 7/5 hero + telemetry card + KPI + featured architecture cards, Projects spotlight + chip rail + standards, Case Study 5-chapter ADR deep dive, Experience & CV 7/5 timeline + skillset matrix, Contact 5/7 channels/FAQ + drag-drop PDF form), remove fake fallbackProfile and seeded fake analytics rows, and verify with RTL + responsive E2E + live screenshots.",
       "dependencies": [],
-      "status": "ready-for-eval",
-      "evidence": "2026-12-21 remediation #2 after Evaluator #2 FAIL at 652650d: moved RecruiterFooterCta inside Suspense (production CLS 0.068-0.120 -> 0.0002 on all 5 routes at 1280x800); fixed placeholder contrast to full opacity (5.98:1 light / 7.86:1 dark) and removed opacity-75 on Projects spotlight; removed unsubstantiated numeric claims from db/seed.sql (Lighthouse 100/100, 94% coverage, CLS 0.000, p95/-45%, 4.2x, -32%, 50k DAU, 650/18/14/15 ms, 168/114 kB) and made achievements/experience highlights upsert; extended idempotent analytics cleanup to all 2026-11-23..28 rows + child tables (0 legacy rows remain); Navbar availability placeholder + display=optional fonts eliminate remaining shifts. Gates: 108 Node + 32 Python + 17 API + 20 Web RTL; typecheck/build exit 0; E2E 5/5; check:harness exit 0. Awaiting fresh Independent Evaluator #4."
+      "status": "done",
+      "evidence": "Independent Evaluator #5 PASS at evaluatedCommit 229d0dd (rubric 9/8/8/7, blockingIssues []): E2E 5/5, live API 200/404/400 probes, production-preview contrast scan 0 WCAG AA failures (incl. ::placeholder + spotlight), CLS worst 0.0002 at 1280x800, links 200, no unsupported numeric claims, legacy analytics 0 rows, VI max-length localized. Also ./init.sh, check:harness, typecheck, build, 108 Node + 32 Python + 17 API + 20 Web RTL green."
     }
   ]
 }

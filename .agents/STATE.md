@@ -38,3 +38,8 @@
 - [x] Analytics cleanup extended to 2026-11-23..28 + child tables (0 legacy rows)
 - [x] Gates: 108 Node + 32 Python + 17 API + 20 Web RTL, E2E 5/5, build/typecheck/harness green
 - [ ] Commit remediation #2, dispatch fresh Evaluator #4, mark done only if PASS
+
+## Final (2026-12-21)
+- [x] Evaluator #5 PASS at 229d0dd (rubric 9/8/8/7) → evaluations/feat-001.json committed bda01cb
+- [x] feat-001 status `done` citing 229d0dd
+- [ ] Push main (protected CI required check) and confirm
