@@ -2,7 +2,7 @@
 
 ## Current State
 
-**Last Updated:** 2026-12-21 10:35
+**Last Updated:** 2026-12-21 11:42
 **Active Feature:** `feat-001` — 1-to-1 Electric Cobalt Studio Stitch UI & Zero-Fake Data Fidelity (`ready-for-eval`)
 **Approved Design Ground Truth:** Stitch `Portfolio Demo 01 — Electric Cobalt Studio` (`projects/15082605221977705976`, 35 screens)
 
@@ -63,9 +63,18 @@
 
 - [x] **Model-agnostic anti-hallucination harness plan (2026-12-21):** Drafted [specs/plans/2026-12-21-model-agnostic-anti-hallucination-harness.md](specs/plans/2026-12-21-model-agnostic-anti-hallucination-harness.md) for review — threat model, trusted verifier/evidence ledger, verifier-owned state machine, DSH adapter, canonical protocol, bypass-closing tasks, cross-model conformance suite, acceptance criteria, rollout, and 8 review decisions. **Status: DRAFT, no harness code changed.**
 
+- [x] **Evaluator #1 FAIL → remediation (2026-12-21):**
+  - Fresh independent evaluator evaluated `36c2c1a` and wrote `evaluations/feat-001.json` with **verdict FAIL** (rubric: functionalCompleteness 7, recruiterUxClarity 6, visualCraftResponsiveness 6, codeTestHygiene 7; 5 blocking issues).
+  - **Dark/light contrast:** updated `apps/web/src/index.css` + `designs/design-tokens.json` so semantic token pairs meet WCAG AA 4.5:1 (dark primary `#78b3ff`, on-primary `#0b1120`, primary-dim `#93c5fd`, outline/on-surface-variant `#a8b4c8`, secondary `#93c5fd`, error `#ff8a86`; light outline `#5a5d88`, status-ok `#036649`). Added `scripts/theme-contrast.test.mjs`; live computed-style Playwright scan across 5 routes × 1280/375 × light/dark returned **0 failures**.
+  - **Broken CTAs:** `db/seed.sql` now uses real `https://github.com/farmer911` + `https://github.com/farmer911/lazy-guys`; removed dead `lazyguy.dev`, `cal.com/lazyguy/20min`, and fake `github.com/lazyguy/*` links (NULL so UI omits them); profile/project `ON CONFLICT` now propagates link columns to existing DB rows. Verified DB after `./init.sh`: repository link correct; LinkedIn/calendar/live links NULL.
+  - **Unsupported Verified claims:** replaced "Verified Metric"/"VERIFIED" with "Self-Reported Metric"/"SELF-REPORTED" and neutralized other "Verified" marketing copy (Zod contracts, engineering standards, direct contact channels, skills count); updated tests. Added `scripts/seed-content.test.mjs` guarding no dead URLs, link upsert propagation, and analytics cleanup.
+  - **Legacy analytics:** appended idempotent `DELETE FROM analytics_daily_metrics` for the three legacy seeded rows (2026-11-23/24/25 with exact legacy counts) to `db/seed.sql`; after `./init.sh`, psql shows **0** rows for those dates.
+  - **VI max-length leak:** added explicit max messages in `specs/contracts/portfolio.ts` for name/email/message + VI/EN translations + mapping/fallback in `ContactForm.tsx` (`Too big:` → localized `fieldTooLong`); RTL test proves a 130-char VI name shows `Họ và tên không được vượt quá 120 ký tự` and no English Zod default.
+  - **Fresh verification:** `./init.sh` exit 0; `npm run test:unit` → **105 Node + 32 Python + 17 API + 18 Web RTL**; `npm run typecheck` exit 0; `npm run build` exit 0 (0 build warnings); `npm run test:e2e` **5/5**; `npm run check:harness` exit 0. feat-001 set back to `ready-for-eval` for **Evaluator #2** (fresh context).
+
 ### What's Next
 
-1. Dispatch an Independent Evaluator subagent against committed `HEAD` to evaluate `feat-001` and write `evaluations/feat-001.json` (Phase 1 harness fixes are committed; feat-001 is still `ready-for-eval`).
+1. Dispatch **Evaluator #2** (fresh independent context) against the remediation commit and write a new `evaluations/feat-001.json` verdict; only then mark `done`.
 2. **Deferred (Phase 2, per Antigravity ROI review):** DSH adapter, signed ledger, state-machine API, canonical protocol, port 3 Python DAGs, multi-model canary. Revisit only if DSH becomes the daily host or the harness becomes a separate product.
 3. Residual known limit: local hooks do not fire on this DeepSeek host; protected `main` + CI is the trust root for merges.
 

@@ -196,4 +196,22 @@ describe('ContactForm (Zod RHF, IME Guard, Drag-Drop PDF & Error Preservation)',
     expect(screen.getByText('Vui lòng nhập nội dung tin nhắn')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /gửi tin nhắn/i })).toBeInTheDocument();
   });
+
+  it('localizes max-length validation in Vietnamese instead of leaking the English Zod default', async () => {
+    usePortfolioStore.setState({ locale: 'vi' });
+    const user = userEvent.setup();
+    const sendSpy = vi.spyOn(portfolioApi, 'sendContact');
+    render(<ContactForm />);
+
+    await user.type(screen.getByLabelText(/họ và tên của bạn/i), 'A'.repeat(130));
+    await user.type(screen.getByLabelText(/email công việc/i), 'candidate@example.com');
+    await user.type(screen.getByLabelText(/chi tiết vị trí/i), 'Nội dung tuyển dụng hợp lệ');
+    await user.click(screen.getByRole('button', { name: /gửi tin nhắn/i }));
+
+    expect(sendSpy).not.toHaveBeenCalled();
+    expect(await screen.findByText('Họ và tên không được vượt quá 120 ký tự')).toBeInTheDocument();
+    expect(screen.queryByText(/Too big: expected string/i)).not.toBeInTheDocument();
+    sendSpy.mockRestore();
+  });
+
 });

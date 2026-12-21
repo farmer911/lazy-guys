@@ -11,7 +11,7 @@
   --surface-highest: #d9daff;
   --on-surface: #282b51;
   --on-surface-variant: #555881;
-  --outline: #71749e;
+  --outline: #5a5d88;
   --outline-variant: #a7aad7;
   --primary: #0050d4;
   --primary-dim: #0046bb;
@@ -24,7 +24,7 @@
   --tertiary: #8e3a8a;
   --tertiary-container: #fe9cf4;
   --on-tertiary-container: #661466;
-  --status-ok: #047857;
+  --status-ok: #036649;
   --status-ok-dot: #10b981;
   --status-ok-bg: #ecfdf5;
   --error: #b31b25;
@@ -46,15 +46,15 @@
   --surface-high: #263349;
   --surface-highest: #334155;
   --on-surface: #f8fafc;
-  --on-surface-variant: #94a3b8;
-  --outline: #64748b;
+  --on-surface-variant: #a8b4c8;
+  --outline: #a8b4c8;
   --outline-variant: #334155;
-  --primary: #3b82f6;
-  --primary-dim: #2563eb;
-  --on-primary: #ffffff;
+  --primary: #78b3ff;
+  --primary-dim: #93c5fd;
+  --on-primary: #0b1120;
   --primary-container: #2563eb;
   --on-primary-container: #ffffff;
-  --secondary: #60a5fa;
+  --secondary: #93c5fd;
   --secondary-container: #1e293b;
   --on-secondary-container: #cbd5e1;
   --tertiary: #34d399;
@@ -63,7 +63,7 @@
   --status-ok: #34d399;
   --status-ok-dot: #10b981;
   --status-ok-bg: rgba(16, 185, 129, 0.14);
-  --error: #ff716c;
+  --error: #ff8a86;
   --error-dim: #d7383b;
   --on-error: #490006;
   --error-bg: rgba(255, 113, 108, 0.14);

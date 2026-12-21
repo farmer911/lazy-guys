@@ -45,10 +45,10 @@ const en = {
     rolesStat: 'Roles',
     skillsStat: 'Skills',
     tsCleanContract: 'TypeScript Clean Contract',
-    zodVerified: 'Zod v4 Verified',
+    zodVerified: 'Zod v4 Contracts',
     remote: 'Remote',
     experienceAndCvCta: 'Experience & CV →',
-    verifiedMetric: 'Verified Metric',
+    verifiedMetric: 'Self-Reported Metric',
   },
   home: {
     hardNumbersEyebrow: 'Hard Numbers',
@@ -90,7 +90,7 @@ const en = {
     pipelineTopology: 'Pipeline Topology',
     additionalBuilds: '02 // Additional Builds',
     moreCount: (count: number): string => `${count} more`,
-    howVerifiedBadge: 'HOW WORK IS VERIFIED',
+    howVerifiedBadge: 'ENGINEERING STANDARDS',
     standardsHeading: 'Strict Engineering Standards Applied to Every Release',
     standardsDesc:
       'Every project ships with explicit runtime contracts, database discipline, and automated verification gates.',
@@ -166,7 +166,7 @@ const en = {
     thBefore: 'Before',
     thAfter: 'After',
     thStatus: 'Status',
-    verifiedBadge: 'VERIFIED',
+    verifiedBadge: 'SELF-REPORTED',
     ch5Eyebrow: '05 / Handover',
     ch5Title: 'Next Steps & Technical Inquiries',
     nextStepsFallback: 'Available for technical deep-dive walkthroughs.',
@@ -177,7 +177,7 @@ const en = {
     heroBadge: 'CAREER HISTORY & TECHNICAL RIGOR // DATABASED CV',
     heroTitle: 'Experience & Engineering Leadership',
     careerRolesCount: (count: number): string => `${count} Career Roles`,
-    verifiedSkillsCount: (count: number): string => `${count} Verified Skills`,
+    verifiedSkillsCount: (count: number): string => `${count} Skills`,
     fastEvalEyebrow: 'Fast Evaluation Asset',
     cvCardTitle: 'Curriculum Vitae (PDF)',
     cvCardDesc: 'Dynamically generated from PostgreSQL profile, timeline & skills',
@@ -200,7 +200,7 @@ const en = {
       {
         title: 'Measured Outcomes Over LOC',
         detail:
-          'Every schema index and bundle split is verified against query plans, CLS = 0, and latency.',
+          'Schema indexes and bundle splits are documented with their query-plan or route-budget rationale.',
       },
       {
         title: 'Contract-First Delivery',
@@ -232,7 +232,7 @@ const en = {
     calendarDesc:
       'View real-time availability and book an introductory engineering call directly.',
     openCalendar: 'Open Calendar Link',
-    verifiedChannelsTitle: 'Direct Verified Channels',
+    verifiedChannelsTitle: 'Direct Contact Channels',
     primaryInbox: 'Primary Inbox',
     copy: 'Copy',
     copied: 'Copied',
@@ -305,6 +305,10 @@ const en = {
       jdUrlProtocol: 'JD URL must start with http:// or https://',
       jdUrlInvalid: 'Valid JD URL is required',
       jdExclusive: 'Provide either a JD link or a PDF file, not both',
+      nameTooLong: 'Name must be 120 characters or fewer',
+      emailTooLong: 'Email must be 160 characters or fewer',
+      messageTooLong: 'Message must be 5000 characters or fewer',
+      fieldTooLong: 'This value is too long',
     },
   },
   footer: {
@@ -365,10 +369,10 @@ const vi: Translations = {
     rolesStat: 'Vị trí',
     skillsStat: 'Kỹ năng',
     tsCleanContract: 'Hợp đồng TypeScript chặt chẽ',
-    zodVerified: 'Xác thực Zod v4',
+    zodVerified: 'Hợp đồng Zod v4',
     remote: 'Từ xa',
     experienceAndCvCta: 'Hồ sơ & CV →',
-    verifiedMetric: 'Chỉ số kiểm chứng',
+    verifiedMetric: 'Chỉ số tự báo cáo',
   },
   home: {
     hardNumbersEyebrow: 'Số liệu thực tế',
@@ -410,7 +414,7 @@ const vi: Translations = {
     pipelineTopology: 'Luồng kiến trúc hệ thống',
     additionalBuilds: '02 // Các dự án khác',
     moreCount: (count: number): string => `thêm ${count} dự án`,
-    howVerifiedBadge: 'QUY TRÌNH KIỂM CHỨNG',
+    howVerifiedBadge: 'TIÊU CHUẨN KỸ THUẬT',
     standardsHeading: 'Tiêu chuẩn kỹ thuật nghiêm ngặt cho mọi bản phát hành',
     standardsDesc:
       'Mỗi dự án đều đi kèm hợp đồng dữ liệu chặt chẽ, kỷ luật cơ sở dữ liệu và cổng kiểm thử tự động.',
@@ -486,7 +490,7 @@ const vi: Translations = {
     thBefore: 'Trước',
     thAfter: 'Sau',
     thStatus: 'Trạng thái',
-    verifiedBadge: 'ĐÃ KIỂM CHỨNG',
+    verifiedBadge: 'TỰ BÁO CÁO',
     ch5Eyebrow: '05 / Bước tiếp theo',
     ch5Title: 'Hướng phát triển & Trao đổi kỹ thuật',
     nextStepsFallback: 'Sẵn sàng trao đổi chuyên sâu về kiến trúc hệ thống.',
@@ -497,7 +501,7 @@ const vi: Translations = {
     heroBadge: 'LỊCH SỬ CÔNG TÁC & NĂNG LỰC // CV TỪ CƠ SỞ DỮ LIỆU',
     heroTitle: 'Kinh nghiệm & Dẫn dắt Kỹ thuật',
     careerRolesCount: (count: number): string => `${count} Vị trí công tác`,
-    verifiedSkillsCount: (count: number): string => `${count} Kỹ năng kiểm chứng`,
+    verifiedSkillsCount: (count: number): string => `${count} Kỹ năng`,
     fastEvalEyebrow: 'Tài liệu đánh giá nhanh',
     cvCardTitle: 'Hồ sơ năng lực — CV (PDF)',
     cvCardDesc: 'Xuất tự động trực tiếp từ hồ sơ, kinh nghiệm và kỹ năng trong PostgreSQL',
@@ -520,7 +524,7 @@ const vi: Translations = {
       {
         title: 'Đo lường kết quả thực tế',
         detail:
-          'Mọi chỉ mục DB và tách gói bundle đều được kiểm chứng qua query plan, CLS = 0 và độ trễ.',
+          'Chỉ mục schema và phân tách bundle được ghi rõ cùng query plan hoặc ngân sách route tương ứng.',
       },
       {
         title: 'Phát triển từ Hợp đồng dữ liệu',
@@ -551,7 +555,7 @@ const vi: Translations = {
     externalBadge: 'LIÊN KẾT NGOÀI',
     calendarDesc: 'Xem lịch trống thời gian thực và đặt cuộc gọi trao đổi kỹ thuật trực tiếp.',
     openCalendar: 'Mở trang đặt lịch',
-    verifiedChannelsTitle: 'Kênh liên hệ xác thực',
+    verifiedChannelsTitle: 'Kênh liên hệ trực tiếp',
     primaryInbox: 'Email chính',
     copy: 'Chép',
     copied: 'Đã chép',
@@ -624,6 +628,10 @@ const vi: Translations = {
       jdUrlProtocol: 'Đường dẫn JD phải bắt đầu bằng http:// hoặc https://',
       jdUrlInvalid: 'Vui lòng nhập đường dẫn JD hợp lệ',
       jdExclusive: 'Chỉ cung cấp link JD hoặc file PDF, không chọn cả hai',
+      nameTooLong: 'Họ và tên không được vượt quá 120 ký tự',
+      emailTooLong: 'Email không được vượt quá 160 ký tự',
+      messageTooLong: 'Tin nhắn không được vượt quá 5000 ký tự',
+      fieldTooLong: 'Giá trị này quá dài',
     },
   },
   footer: {

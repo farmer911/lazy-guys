@@ -19,8 +19,8 @@ INSERT INTO profiles (
   'Product-minded engineer focused on clean architecture, fast UX, and reliable automated testing.',
   'Ho Chi Minh City, Vietnam',
   'hello@lazyguy.dev',
-  'https://github.com/lazyguy',
-  'https://linkedin.com/in/lazyguy',
+  'https://github.com/farmer911',
+  NULL,
   '/api/cv/pdf',
   ARRAY[
     'Reduced API p95 latency by 45% via PostgreSQL indexing and query tuning',
@@ -28,13 +28,15 @@ INSERT INTO profiles (
     'Built internal design system adopted across 4 product squads'
   ],
   'Open to Senior / Staff Roles',
-  'https://cal.com/lazyguy/20min',
+  NULL,
   '[
     {"label": "API p95 Latency", "value": "-45%", "detail": "PostgreSQL composite B-tree indexing & CTE batching"},
     {"label": "E2E Critical Coverage", "value": "94%", "detail": "Playwright Chromium + real PostgreSQL CI gates"},
     {"label": "Lighthouse Production", "value": "100/100", "detail": "Zero-CLS skeletons & lazy-split route chunks"}
   ]'::jsonb
 ) ON CONFLICT (id) DO UPDATE SET
+  github_url = EXCLUDED.github_url,
+  linkedin_url = EXCLUDED.linkedin_url,
   resume_url = EXCLUDED.resume_url,
   availability_text = EXCLUDED.availability_text,
   calendar_url = EXCLUDED.calendar_url,
@@ -128,8 +130,8 @@ VALUES
       ],
       "nextSteps": "Add recruiter email webhook notifications when SMTP relay is configured."
     }'::jsonb,
-    'https://github.com/lazyguy/lazy-guy',
-    'https://lazyguy.dev',
+    'https://github.com/farmer911/lazy-guys',
+    NULL,
     TRUE,
     1
   ),
@@ -160,7 +162,7 @@ VALUES
       ],
       "nextSteps": "Add automated SLO burn-rate alert rules."
     }'::jsonb,
-    'https://github.com/lazyguy/pulse-metrics',
+    NULL,
     NULL,
     TRUE,
     2
@@ -168,7 +170,9 @@ VALUES
 ON CONFLICT (slug) DO UPDATE SET
   category = EXCLUDED.category,
   impact_metrics = EXCLUDED.impact_metrics,
-  case_study = EXCLUDED.case_study;
+  case_study = EXCLUDED.case_study,
+  repo_url = EXCLUDED.repo_url,
+  live_url = EXCLUDED.live_url;
 
 INSERT INTO tech_stacks (profile_id, name, category, proficiency, years_exp, sort_order)
 SELECT
@@ -192,4 +196,13 @@ WHERE NOT EXISTS (
   FROM tech_stacks t
   WHERE t.profile_id = v.profile_id::uuid
     AND t.name = v.name
+);
+
+
+-- Remove the legacy demo analytics rows that are no longer seeded (safe/idempotent).
+DELETE FROM analytics_daily_metrics
+WHERE (metric_date, total_views, unique_visitors, cv_downloads, contact_inquiries) IN (
+  (DATE '2026-11-23', 28, 16, 4, 1),
+  (DATE '2026-11-24', 42, 23, 6, 2),
+  (DATE '2026-11-25', 35, 19, 5, 1)
 );

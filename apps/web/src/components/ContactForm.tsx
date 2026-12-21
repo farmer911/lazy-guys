@@ -46,7 +46,11 @@ const translateValidationMessage = (
     'JD URL must start with http:// or https://': t.contactForm.validation.jdUrlProtocol,
     'Valid JD URL is required': t.contactForm.validation.jdUrlInvalid,
     'Provide either a JD link or a PDF file, not both': t.contactForm.validation.jdExclusive,
+    'Name must be 120 characters or fewer': t.contactForm.validation.nameTooLong,
+    'Email must be 160 characters or fewer': t.contactForm.validation.emailTooLong,
+    'Message must be 5000 characters or fewer': t.contactForm.validation.messageTooLong,
   };
+  if (rawMessage.startsWith('Too big:')) return t.contactForm.validation.fieldTooLong;
   return map[rawMessage] ?? rawMessage;
 };
 

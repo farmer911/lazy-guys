@@ -153,6 +153,8 @@ describe('AppRoutes (1-to-1 Stitch Pages & Zero-Fake Loading/Error Boundaries)',
     expect(screen.getByTestId('hero-telemetry-card')).toBeInTheDocument();
     expect(screen.getByText('Measurable Production Results')).toBeInTheDocument();
     expect(screen.getByText('Lazy Guy Portfolio Platform')).toBeInTheDocument();
+    expect(screen.queryByText('Verified Metric')).not.toBeInTheDocument();
+    expect(screen.getAllByText('Self-Reported Metric').length).toBeGreaterThan(0);
 
     expect(screen.queryByRole('heading', { name: /roles & production impact/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: /skillset matrix/i })).not.toBeInTheDocument();
@@ -183,6 +185,8 @@ describe('AppRoutes (1-to-1 Stitch Pages & Zero-Fake Loading/Error Boundaries)',
 
     expect(await screen.findByText('Zero-Build Monorepo Contracts')).toBeInTheDocument();
     expect(screen.getByText('Desktop Lighthouse')).toBeInTheDocument();
+    expect(screen.queryByText('VERIFIED')).not.toBeInTheDocument();
+    expect(screen.getAllByText('SELF-REPORTED').length).toBeGreaterThan(0);
     expect(screen.getByText('Hydration CLS jumps and timezone-shifted dates.')).toBeInTheDocument();
     expect(screen.getByTestId('case-study-outline')).toBeInTheDocument();
 
@@ -273,7 +277,7 @@ describe('AppRoutes (1-to-1 Stitch Pages & Zero-Fake Loading/Error Boundaries)',
     expect(screen.getByText('01. Điểm nghẽn')).toBeInTheDocument();
     expect(screen.getByText('Quyết định kỹ thuật & Sự đánh đổi')).toBeInTheDocument();
     expect(screen.getByText('Đánh đổi:')).toBeInTheDocument();
-    expect(screen.getByText('ĐÃ KIỂM CHỨNG')).toBeInTheDocument();
+    expect(screen.getByText('TỰ BÁO CÁO')).toBeInTheDocument();
     csRender.unmount();
 
     vi.spyOn(portfolioApi, 'getProjectBySlug').mockRejectedValueOnce(new Error('404'));
@@ -305,7 +309,7 @@ describe('AppRoutes (1-to-1 Stitch Pages & Zero-Fake Loading/Error Boundaries)',
         name: 'Cùng nhau xây dựng những hệ thống bền vững.',
       })
     ).toBeInTheDocument();
-    expect(screen.getByText('Kênh liên hệ xác thực')).toBeInTheDocument();
+    expect(screen.getByText('Kênh liên hệ trực tiếp')).toBeInTheDocument();
     expect(screen.getByText('Câu hỏi thường gặp (FAQ)')).toBeInTheDocument();
     expect(
       screen.getByText('Tôi có thể đính kèm link JD hoặc file PDF trực tiếp không?')

@@ -6,6 +6,7 @@
 **Assumptions:** Single trust root = GitHub protected `main` + required CI check. `main` protection is ON since 2026-12-21 (strict, required check "Verify Harness, Build, Unit & E2E"). feat-001 = `ready-for-eval`; only a fresh independent evaluator PASS may mark `done`.
 
 ## Checklist
+- [x] Evaluator #1 dispatched at 36c2c1a → verdict FAIL (functional 7, UX 6, visual 6, code 7; 5 blocking). feat-001 reverted to `in-progress`.
 - [x] Step 0 (BRIEF): Emit Pre-Edit Brief; record this Goal + Checklist
 - [x] Step 1 (RED): Add failing hook tests: `<USER_REQUEST>` role/evaluator envelope, `--passWithNoTests` command block, strict evaluator probe (same step/exit, successful browser call), negative controls
 - [x] Step 2 (GREEN): Patch `scripts/agent-hooks.mjs` for the above; targeted Node tests green (38/38)
@@ -21,3 +22,11 @@
 - Phase 2 (signed evidence ledger, verifier-owned state-machine API, canonical protocol, DSH Cordis plugin, port 3 Python DAGs, multi-model canary) is deferred/dropped for now per Antigravity ROI review.
 - Residual: hooks remain advisory on DeepSeek Harness (no adapter); branch protection is the merge trust root; SHA paradox avoided by current process (evaluator records evaluatedCommit, done commit only touches state) not solved with out-of-Git state.
 - Plan updated with review outcome at `specs/plans/2026-12-21-model-agnostic-anti-hallucination-harness.md` section 0.
+
+## Remediation after Evaluator #1 FAIL (started 2026-12-21 ~11:30 +07)
+- [x] Fix contrast tokens with token-level test + live scan (0 failures)
+- [x] Remove/replace broken CTAs in `db/seed.sql` + make upsert update link fields
+- [x] Remove unsupported "Verified" labels in KPI/case-study (Self-Reported wording)
+- [x] Add idempotent cleanup of legacy seeded analytics rows and verify DB after init (0 rows)
+- [x] Fix VI over-length validation message (localized nameTooLong)
+- [ ] Commit remediation, dispatch fresh independent evaluator #2 (in progress)

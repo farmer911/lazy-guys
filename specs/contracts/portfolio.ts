@@ -18,14 +18,14 @@ export type JdPdfAttachmentInput = z.infer<typeof JdPdfAttachmentSchema>;
 
 export const ContactSubmissionSchema = z
   .object({
-    name: z.string().trim().min(1, 'Name is required').max(120),
+    name: z.string().trim().min(1, 'Name is required').max(120, 'Name must be 120 characters or fewer'),
     email: z
       .string()
       .trim()
       .min(1, 'Email is required')
-      .max(160)
+      .max(160, 'Email must be 160 characters or fewer')
       .pipe(z.email('Valid email is required')),
-    message: z.string().trim().min(1, 'Message is required').max(5000),
+    message: z.string().trim().min(1, 'Message is required').max(5000, 'Message must be 5000 characters or fewer'),
     company: z.string().trim().max(160).optional(),
     engagementType: z.enum(ENGAGEMENT_TYPES).optional(),
     compTier: z.string().trim().max(120).optional(),
