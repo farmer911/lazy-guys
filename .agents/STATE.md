@@ -42,4 +42,12 @@
 ## Final (2026-12-21)
 - [x] Evaluator #5 PASS at 229d0dd (rubric 9/8/8/7) → evaluations/feat-001.json committed bda01cb
 - [x] feat-001 status `done` citing 229d0dd
-- [ ] Push main (protected CI required check) and confirm
+- [x] Pushed `main` to origin; CI run 50740094436 on `a763342` = success
+- [x] Enabled `enforce_admins: true` on protected `main` (strict required check `Verify Harness, Build, Unit & E2E`)
+
+## Final verification (2026-12-21)
+- All Phase-1 harness fixes + 5 rounds of feat-001 remediation pushed to origin/main at a763342.
+- GitHub CI run 50740094436: success (harness, typecheck, unit, build, E2E).
+- Branch protection: strict required check "Verify Harness, Build, Unit & E2E", enforce_admins true, force-push/deletion off.
+- feat-001: done, independent Evaluator #5 PASS at evaluatedCommit 229d0dd (artifact bda01cb).
+- Plan: Phase 1 applied; Phase 2 (signed ledger, state-machine API, DSH plugin, DAG port, multi-model canary) deferred/dropped by ROI review.

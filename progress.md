@@ -95,3 +95,13 @@
 - Running host (DeepSeek Harness) does not execute `.agents/hooks.json` and cannot run the Python `run_workflow` DAGs; runtime guard evidence in `.agents/logs/` is stale (last entry 2026-11-28, before this pull).
 - Even on Antigravity, identity/role still comes from prompt text (anchored `<USER_REQUEST>` envelope), so a prompt could still impersonate a role; anti-coaching remains keyword-limited. Hooks remain advisory until a host adapter exists.
 - Note: If Docker PostgreSQL already held prior `analytics_daily_metrics` rows from earlier sessions, `db/seed.sql` no longer inserts them on fresh DBs, while existing local volumes keep prior rows until truncated/recreated.
+
+## Final state (2026-12-21)
+
+- `main` pushed to origin at `a763342` (10 commits since `e7bfd05`).
+- GitHub Actions CI run `50740094436` on `a763342` = **success** (harness, typecheck, unit, build, Playwright E2E).
+- Branch protection on `main`: strict required check `Verify Harness, Build, Unit & E2E`, **enforce_admins: true**, force-push and deletion disabled (GitHub API read-back). The first push was only possible because enforce_admins was false at that time; it is now enabled.
+- `feat-001`: **done**, independent Evaluator #5 PASS at `229d0dd` (rubric 9/8/8/7, blockingIssues []); artifact `evaluations/feat-001.json` committed at `bda01cb`.
+- Evaluator history: #1 FAIL at 36c2c1a; #2 FAIL at 652650d; #3 stopped (superseded); #4 quota 402 (no artifact); #5 PASS at 229d0dd (martllm/deepseek/deepseek-v4.1-flash-1214).
+- Residual non-blocking: hooks are still advisory on DeepSeek Harness (no DSH adapter); branch protection + CI is the merge trust root. Placeholder/analytics regression guards are source-text assertions; live gates cover gaps. Evaluator #5 had no image input, so no pixel screenshot review.
+- Plan status: [specs/plans/2026-12-21-model-agnostic-anti-hallucination-harness.md](specs/plans/2026-12-21-model-agnostic-anti-hallucination-harness.md) — Phase 1 applied, Phase 2 deferred/dropped by ROI review.

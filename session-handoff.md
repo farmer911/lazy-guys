@@ -12,4 +12,4 @@
 
 1. Read `AGENTS.md`, `GEMINI.md`, `feature_list.json`, and `progress.md`.
 2. Run `npm run init` (Windows / macOS / Linux) or `./init.sh` (macOS / Linux) followed by `npm run test:e2e`.
-3. Note: the pull is already fast-forwarded to `origin/main` (`e7bfd05`), local work is committed, and `main` is protected. Local branch is ahead of origin; push only after CI success (strict required check).
+3. Note: `origin/main` is at `a763342` (all Phase-1 harness fixes and feat-001 done state pushed); CI run 50740094436 passed; protected `main` has strict required check `Verify Harness, Build, Unit & E2E` with `enforce_admins: true`. Next feature work starts from `main` via PR.
