@@ -100,6 +100,8 @@ const RUBRIC_KEYS = [
 
 function unwrapSystemEnvelope(rawInput) {
   const text = String(rawInput ?? '');
+  const userRequestMatch = text.match(/^\s*<USER_REQUEST>\s*([\s\S]*?)\s*<\/USER_REQUEST>/i);
+  if (userRequestMatch) return userRequestMatch[1];
   const match = text.match(/^\s*\[Message\][^\n]*?\bcontent=([\s\S]*)$/);
   return match ? match[1] : text;
 }
@@ -1429,44 +1431,66 @@ function readCandidateWriteContent(rootDir, rawPath, toolName, args) {
 function evaluatorTranscriptHasPassingProbe(transcriptPath) {
   try {
     const lines = fs.readFileSync(transcriptPath, 'utf8').trim().split(/\r?\n/);
-    let hasProbeCall = false;
-    let hasBrowserCall = false;
-    let hasExitZero = false;
-    const PROBE_CMD_RE =
-      /\b(?:localhost|127\.0\.0\.1|playwright|test:e2e|curl|Invoke-WebRequest|Invoke-RestMethod|wget|preview:web|init\.sh|init\.mjs)\b|\bfetch\s*\(/i;
-
+    const entries = [];
     for (const line of lines) {
       if (!line.trim()) continue;
-      let entry;
       try {
-        entry = JSON.parse(line);
+        entries.push(JSON.parse(line));
       } catch {
         continue;
       }
-      if (Array.isArray(entry?.tool_calls)) {
-        for (const tc of entry.tool_calls) {
-          if (
-            tc?.name === 'invoke_subagent' &&
-            String(tc?.args?.TypeName ?? '').toLowerCase() === 'browser'
-          ) {
-            hasBrowserCall = true;
-          } else if (
-            tc?.name === 'run_command' &&
-            PROBE_CMD_RE.test(String(tc?.args?.CommandLine ?? ''))
-          ) {
-            hasProbeCall = true;
-          }
-        }
-      }
-      if (
-        entry?.exit_code === 0 ||
-        entry?.exitCode === 0 ||
-        /Command exited with code 0\./.test(String(entry?.content ?? ''))
-      ) {
-        hasExitZero = true;
+    }
+
+    const PROBE_CMD_RE =
+      /\bnpm\s+run\s+test:e2e\b|\bnpx\s+playwright\s+test\b|\bpreview:web\b|\b(?:curl|wget)\b[^\n]*(?:localhost|127\.0\.0\.1|https?:\/\/)|\blocalhost(?::\d+)?\b|\b127\.0\.0\.1\b|\bfetch\s*\(/i;
+    const NOOP_PROBE_RE = /--(?:version|help)\b/i;
+    const isFailure = (entry) =>
+      (typeof entry.exit_code === 'number' && entry.exit_code !== 0) ||
+      (typeof entry.exitCode === 'number' && entry.exitCode !== 0) ||
+      /Command exited with code [1-9]\d*\./.test(String(entry.content ?? '')) ||
+      /^(?:ERROR|FAILED|FAIL)$/i.test(String(entry.status ?? ''));
+    const isSuccess = (entry) =>
+      entry.exit_code === 0 ||
+      entry.exitCode === 0 ||
+      /Command exited with code 0\./.test(String(entry.content ?? ''));
+
+    const isResultEntry = (entry) =>
+      !Array.isArray(entry.tool_calls) &&
+      (entry.type === 'GENERIC' ||
+        entry.type === 'SYSTEM_MESSAGE' ||
+        typeof entry.exit_code === 'number' ||
+        typeof entry.exitCode === 'number');
+
+    const batches = [];
+    let current = null;
+    for (const entry of entries) {
+      if (Array.isArray(entry.tool_calls) && entry.tool_calls.length > 0) {
+        if (current) batches.push(current);
+        current = { calls: entry.tool_calls, results: [] };
+      } else if (current && isResultEntry(entry)) {
+        current.results.push(entry);
       }
     }
-    return hasBrowserCall || (hasProbeCall && hasExitZero);
+    if (current) batches.push(current);
+
+    for (const batch of batches) {
+      if (batch.results.length === 0) continue;
+      const failed = batch.results.some(isFailure);
+      if (failed) continue;
+      const hasBrowserCall = batch.calls.some((tc) => {
+        if (!tc || !/subagent/i.test(String(tc.name ?? ''))) return false;
+        const type = String(tc.args?.TypeName ?? tc.args?.SubagentType ?? tc.args?.agent ?? '');
+        return /browser/i.test(type);
+      });
+      if (hasBrowserCall) return true;
+      const hasLiveProbe = batch.calls.some((tc) => {
+        if (tc?.name !== 'run_command') return false;
+        const cmd = String(tc.args?.CommandLine ?? tc.args?.command ?? '');
+        return PROBE_CMD_RE.test(cmd) && !NOOP_PROBE_RE.test(cmd);
+      });
+      if (hasLiveProbe && batch.results.some(isSuccess)) return true;
+    }
+    return false;
   } catch {
     return false;
   }
@@ -1614,7 +1638,7 @@ export function evaluateHookEvent(payload, options = {}) {
             'Harness Lock: Generator cannot write or edit evaluations/*.json directly. Stage status="ready-for-eval", commit HEAD, and dispatch an Independent Evaluator subagent.',
         });
       }
-      if (isEvalTarget && isEvaluator && payload?.transcriptPath && fs.existsSync(payload.transcriptPath)) {
+      if (isEvalTarget && isEvaluator) {
         const candidateRaw = readCandidateWriteContent(rootDir, args.Path, toolName, args);
         let writesPass = false;
         if (typeof candidateRaw === 'string') {
@@ -1625,7 +1649,8 @@ export function evaluateHookEvent(payload, options = {}) {
             writesPass = /"verdict"\s*:\s*"PASS"/.test(candidateRaw);
           }
         }
-        if (writesPass && !evaluatorTranscriptHasPassingProbe(payload.transcriptPath)) {
+        const transcriptExists = Boolean(payload?.transcriptPath) && fs.existsSync(payload.transcriptPath);
+        if (writesPass && (!transcriptExists || !evaluatorTranscriptHasPassingProbe(payload.transcriptPath))) {
           return finish({
             decision: 'deny',
             reason:
@@ -1668,6 +1693,14 @@ export function evaluateHookEvent(payload, options = {}) {
       }
 
       const cmdMutates = hasShellMutation(cmd);
+
+      if (/--pass-with-no-tests\b|--passWithNoTests\b|\bpassWithNoTests\s*:/i.test(cmdNoComments)) {
+        return finish({
+          decision: 'deny',
+          reason:
+            'Harness Lock: --passWithNoTests / passWithNoTests is forbidden on the command line (a test run with zero tests must not count as verification).',
+        });
+      }
 
       if (
         !isEvaluator &&

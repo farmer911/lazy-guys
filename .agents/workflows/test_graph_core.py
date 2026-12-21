@@ -489,7 +489,21 @@ class GraphCoreTests(unittest.IsolatedAsyncioTestCase):
             with open(fl_path, "w", encoding="utf-8") as h:
                 json.dump(original, h, indent=2)
             with open(os.path.join(tmp, "evaluations", "feat-005.json"), "w", encoding="utf-8") as h:
-                json.dump({"featureId": "feat-005", "evaluatedCommit": "abc1234567890", "verdict": "PASS"}, h)
+                json.dump({
+                    "featureId": "feat-005",
+                    "evaluatedCommit": "abc1234567890",
+                    "evaluatorRole": "independent-evaluator",
+                    "liveChecks": ["npm run test:e2e -> 5 passed"],
+                    "rubric": {
+                        "functionalCompleteness": 8,
+                        "recruiterUxClarity": 8,
+                        "visualCraftResponsiveness": 8,
+                        "codeTestHygiene": 8,
+                    },
+                    "blockingIssues": [],
+                    "verdict": "PASS",
+                    "summary": "ok",
+                }, h)
 
             # Wrong evaluation_path must raise ValueError before touching feature_list.json
             with self.assertRaises(ValueError):
@@ -666,6 +680,127 @@ class GraphCoreTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("assert_feature_ready_to_start", fd_src)
         self.assertIn("TECH_LEAD_INIT_SCHEMA", pi_src)
         self.assertNotIn('["git", "add", "-A"]', bf_src)
+
+
+
+class Phase1WorkflowHardeningTests(unittest.TestCase):
+    def _git_repo(self, tmp):
+        import subprocess
+        subprocess.run(["git", "init", "-b", "main"], cwd=tmp, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.run(["git", "config", "user.email", "t@example.invalid"], cwd=tmp, check=True)
+        subprocess.run(["git", "config", "user.name", "T"], cwd=tmp, check=True)
+
+    def test_stage_allowlist_rejects_traversal_and_accepts_clean_dot_prefix(self):
+        from graph_core import _is_stage_allowlisted
+        self.assertFalse(_is_stage_allowlisted("../apps/api/x.ts"))
+        self.assertFalse(_is_stage_allowlisted("..//apps/x"))
+        self.assertFalse(_is_stage_allowlisted("apps/../evil.txt"))
+        self.assertFalse(_is_stage_allowlisted("/apps/api/x.ts"))
+        self.assertTrue(_is_stage_allowlisted("./apps/api/x.ts"))
+        self.assertTrue(_is_stage_allowlisted("feature_list.json"))
+
+    def test_pre_staged_out_of_allowlist_file_must_not_be_committed(self):
+        import json
+        import subprocess
+        import tempfile
+        from graph_core import stage_ready_for_eval_and_commit
+        with tempfile.TemporaryDirectory() as tmp:
+            self._git_repo(tmp)
+            os.makedirs(os.path.join(tmp, "specs"), exist_ok=True)
+            with open(os.path.join(tmp, "feature_list.json"), "w", encoding="utf-8") as h:
+                json.dump({"features": [{"id": "feat-001", "name": "x", "description": "x", "dependencies": [], "status": "in-progress", "evidence": ""}]}, h)
+            with open(os.path.join(tmp, "specs", "prd.md"), "w", encoding="utf-8") as h:
+                h.write("# PRD\n")
+            subprocess.run(["git", "add", "-A"], cwd=tmp, check=True)
+            subprocess.run(["git", "commit", "-q", "-m", "init"], cwd=tmp, check=True)
+            with open(os.path.join(tmp, "local-secret.txt"), "w", encoding="utf-8") as h:
+                h.write("do not commit\n")
+            subprocess.run(["git", "add", "local-secret.txt"], cwd=tmp, check=True)
+            with self.assertRaises(PermissionError):
+                stage_ready_for_eval_and_commit(tmp, "feat-001", "gate green")
+            committed = subprocess.check_output(["git", "show", "--name-only", "--pretty=format:", "HEAD"], cwd=tmp, text=True)
+            self.assertNotIn("local-secret.txt", committed)
+
+    def test_extra_paths_must_be_allowlisted(self):
+        import json
+        import subprocess
+        import tempfile
+        from graph_core import stage_scoped_repo_changes
+        with tempfile.TemporaryDirectory() as tmp:
+            self._git_repo(tmp)
+            with open(os.path.join(tmp, "feature_list.json"), "w", encoding="utf-8") as h:
+                json.dump({"features": []}, h)
+            subprocess.run(["git", "add", "-A"], cwd=tmp, check=True)
+            subprocess.run(["git", "commit", "-q", "-m", "init"], cwd=tmp, check=True)
+            with open(os.path.join(tmp, "evil.txt"), "w", encoding="utf-8") as h:
+                h.write("x")
+            with self.assertRaises(PermissionError):
+                stage_scoped_repo_changes(tmp, extra_paths=["../evil.txt"])
+            with self.assertRaises(PermissionError):
+                stage_scoped_repo_changes(tmp, extra_paths=["evil.txt"])
+
+    def test_preflight_rejects_invalid_status_and_transitive_unmet_dependency(self):
+        import json
+        import tempfile
+        from graph_core import assert_feature_ready_to_start
+        with tempfile.TemporaryDirectory() as tmp:
+            with open(os.path.join(tmp, "feature_list.json"), "w", encoding="utf-8") as h:
+                json.dump({"features": [
+                    {"id": "a", "status": "in-progress", "dependencies": ["b"]},
+                    {"id": "b", "status": "done", "dependencies": ["c"]},
+                    {"id": "c", "status": "not-started", "dependencies": []},
+                    {"id": "d", "status": "blocked", "dependencies": []},
+                ]}, h)
+            with self.assertRaises(ValueError):
+                assert_feature_ready_to_start(tmp, "a")
+            with self.assertRaises(ValueError):
+                assert_feature_ready_to_start(tmp, "d")
+
+    def test_finalizer_rejects_incomplete_evaluator_payload_and_requires_matching_sha(self):
+        import json
+        import tempfile
+        from graph_core import finalize_done_after_eval
+        with tempfile.TemporaryDirectory() as tmp:
+            os.makedirs(os.path.join(tmp, "evaluations"), exist_ok=True)
+            with open(os.path.join(tmp, "feature_list.json"), "w", encoding="utf-8") as h:
+                json.dump({"features": [{"id": "feat-001", "name": "x", "description": "x", "dependencies": [], "status": "ready-for-eval", "evidence": "x"}]}, h)
+            eval_path = os.path.join(tmp, "evaluations", "feat-001.json")
+            invalid_reports = [
+                {"verdict": "PASS"},
+                {"featureId": "feat-001", "evaluatedCommit": "abc1234", "verdict": "PASS"},
+                {"featureId": "feat-999", "evaluatedCommit": "abc1234", "evaluatorRole": "independent-evaluator", "verdict": "PASS", "blockingIssues": [], "liveChecks": ["npm run test:e2e"], "rubric": {"functionalCompleteness": 8, "recruiterUxClarity": 8, "visualCraftResponsiveness": 8, "codeTestHygiene": 8}, "summary": "ok"},
+            ]
+            for report in invalid_reports:
+                with open(eval_path, "w", encoding="utf-8") as h:
+                    json.dump(report, h)
+                with self.assertRaises(ValueError):
+                    finalize_done_after_eval(tmp, "feat-001", "abc1234", "evaluations/feat-001.json")
+
+    def test_run_mechanical_gate_returns_failure_when_init_missing(self):
+        import tempfile
+        from graph_core import run_mechanical_gate
+        with tempfile.TemporaryDirectory() as tmp:
+            result = run_mechanical_gate(tmp, include_e2e=False)
+            self.assertFalse(result["ok"])
+            self.assertNotEqual(result["exitCode"], 0)
+
+    def test_committed_rename_out_of_scope_is_detected(self):
+        import subprocess
+        import tempfile
+        from graph_core import assert_role_diff_compliance, get_head_sha
+        with tempfile.TemporaryDirectory() as tmp:
+            self._git_repo(tmp)
+            os.makedirs(os.path.join(tmp, "apps/api/src"), exist_ok=True)
+            os.makedirs(os.path.join(tmp, "apps/web/src"), exist_ok=True)
+            with open(os.path.join(tmp, "apps/api/src/a.ts"), "w", encoding="utf-8") as h:
+                h.write("export const a = 1;\n")
+            subprocess.run(["git", "add", "-A"], cwd=tmp, check=True)
+            subprocess.run(["git", "commit", "-q", "-m", "init"], cwd=tmp, check=True)
+            base = get_head_sha(tmp)
+            subprocess.run(["git", "mv", "apps/api/src/a.ts", "apps/web/src/a.ts"], cwd=tmp, check=True)
+            subprocess.run(["git", "commit", "-q", "-m", "move"], cwd=tmp, check=True)
+            with self.assertRaises(PermissionError):
+                assert_role_diff_compliance(tmp, "fe", baseline_dirty=set(), baseline_head=base)
 
 
 if __name__ == "__main__":

@@ -60,7 +60,7 @@ test('renders non-destructive retry banner when POST /api/contact returns 500', 
 
   await page.goto('/');
   await page.getByLabel('Name').fill('Linh Tran');
-  await page.getByLabel('Email').fill('linh@example.com');
+  await page.getByLabel('Email').fill('linh.tran@example.com');
   await page.getByLabel('Message').fill('Interested in staff backend role.');
   await page.getByRole('button', { name: /send message/i }).click();
 

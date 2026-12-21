@@ -75,7 +75,7 @@ app.use((err: Error & { status?: number }, _req: Request, res: Response, _next: 
 });
 ```
 
-- **DO** wrap async Express 4 handlers in `asyncHandler` (`fn(req, res, next).catch(next)`), log `err` server-side in `src/app.ts`, and send a generic `{ error: 'Internal server error' }` `500` body.
+- **DO** rely on Express 5 native async rejection forwarding (or a local error middleware in `src/app.ts`), log `err` server-side, and send a generic `{ error: 'Internal server error' }` `500` body. On Express <=4, wrap async handlers in `asyncHandler` (`fn(req, res, next).catch(next)`).
 - **DON'T** return `res.status(500).json({ error: err.message })` — raw `pg` errors expose SQL table names, constraint identifiers, and parameter details to callers.
 
 ## When NOT to replace legacy code

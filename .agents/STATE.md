@@ -1,34 +1,23 @@
 # Active Task State
 
-## Current Task (2026-12-21) — Plan authoring only
-**Goal:** Write a reviewable Vietnamese implementation plan for a model-agnostic, host-adaptive, fail-closed harness whose acceptance is “no unverified `done`/`PASS` across models and hosts” (not “zero hallucination in prose”).
-**Scope:** Documentation only; no harness/runtime implementation until the plan is reviewed.
-- [x] Task Step 1: Author `specs/plans/2026-12-21-model-agnostic-anti-hallucination-harness.md` with threat model, target architecture, WBS, acceptance criteria, rollout, and review decisions | Verify: file exists, relative links resolve
-- [x] Task Step 2: Link the plan from `.agents/STATE.md`, `progress.md`, and `session-handoff.md` | Verify: `npm run check:harness` exits 0
-- [x] Task Step 3: Commit the docs checkpoint and report final verification | Verify: clean worktree + commit hook pass
+## Current Task (2026-12-21) — Apply Phase-1 harness fixes (trimmed plan)
 
-## Goal
-- **Local uncommitted work:** Establish a 3-layer mechanical UI geometry & spacing defense (`check-harness.mjs` static primitive spacing guard, Playwright 2D bounding-box border-inset & non-overlap invariants across 5 routes × 3 viewports × Light/Dark × EN/VI, and `.githooks/pre-push` enforcement), refactor `Card`/`CardContent` to compositional `data-slot` rules (eliminating manual `pt-6` traps), and upgrade `TechStackSection` (`Skillset Matrix`) + `FilterChipRail` UX.
-- **Pulled from origin/main (e7bfd05):** Implement all 4 Tier-S hardening clusters: restore real PostgreSQL API integration tests & ban `--passWithNoTests` / 0-test workspaces, enforce path-aware `dirtyDomains` + structured `entry.exit_code` in `agent-hooks.mjs`, enforce transcript-verified Evaluator `PASS` + `invoke_subagent` anti-coaching + stale evaluation invalidation, and harden `workflows/*.py` pre-flight, scoped git staging, and Tech Lead verification.
+**Goal:** Apply the ROI-trimmed Phase 1 after Antigravity review: fix hook/workflow bypasses, clean docs/KB, enable GitHub branch protection, then let feat-001 proceed to independent evaluation/done. **No signed ledger, state-machine API, DSH plugin, DAG port, or multi-model canary.**
+**Assumptions:** Single trust root = GitHub protected `main` + required CI check. `main` protection is ON since 2026-12-21 (strict, required check "Verify Harness, Build, Unit & E2E"). feat-001 = `ready-for-eval`; only a fresh independent evaluator PASS may mark `done`.
 
 ## Checklist
-- [x] Local Step 1 (RED): Failing static harness guard test, `TechStackSection` + `Card` slot RTL test, and Chromium 2D geometry invariant test
-- [x] Local Step 2 (GREEN — Code & Linter): Implement `validateUiPrimitiveSpacingHygiene`, compositional `Card` slots, and `Skillset Matrix` UX polish
-- [x] Local Step 3 (GREEN — Pre-Push & Live E2E): Wire `.githooks/pre-push` + QA geometry rules and pass full Playwright Chromium E2E suite
-- [x] Local Step 4 (GATE): Sync session artifacts and run fresh `./init.sh` verification (`0` errors, `0` warnings)
-- [x] Pulled Step 1 (RED): Add failing static harness tests in `scripts/check-harness.test.mjs`
-- [x] Pulled Step 2 (GREEN): Restore `apps/api/src/__tests__/*`, drop `--passWithNoTests`, add E2E `5xx` collector, and implement `scripts/check-harness.mjs` gates
-- [x] Pulled Step 3 (RED -> GREEN): Harden `.agents/hooks.json` and `scripts/agent-hooks.mjs` with regression tests in `scripts/agent-hooks.test.mjs`
-- [x] Pulled Step 4 (RED -> GREEN): Harden `.agents/workflows/{graph_core,feature_delivery,project_init,bugfix}.py` and `tech-lead-contract/SKILL.md` with tests in `test_graph_core.py`
-- [x] Pulled Step 5 (GATE): Sync state artifacts and run fresh `check:harness`, `typecheck`, `test:unit`, `build`, and `test:e2e` (`0` errors, `0` warnings)
-- [x] Pull + commit reconciliation: fast-forward to `e7bfd05`, resolved stash conflicts, fixed `validateUiPrimitiveSpacingHygiene` to use `getViteParseSync()`, fresh `./init.sh` (100 Node + 25 Python + 17 API + 17 Web) and `5/5` E2E
-- [x] Adversarial audit recorded in `progress.md`: **not Tier A+/S** — hooks inert on DSH 0.3.0-rc.4 (Antigravity tool-name matchers), no Python `run_workflow` runner on DSH, evaluator-evidence and workflow scoping gaps remain
+- [x] Step 0 (BRIEF): Emit Pre-Edit Brief; record this Goal + Checklist
+- [x] Step 1 (RED): Add failing hook tests: `<USER_REQUEST>` role/evaluator envelope, `--passWithNoTests` command block, strict evaluator probe (same step/exit, successful browser call), negative controls
+- [x] Step 2 (GREEN): Patch `scripts/agent-hooks.mjs` for the above; targeted Node tests green (38/38)
+- [x] Step 3 (RED): Add failing Python workflow tests: pre-staged leak, `lstrip('./')`, status enum + transitive deps, full evaluator schema/full SHA, FileNotFoundError, committed rename scope
+- [x] Step 4 (GREEN): Patch `.agents/workflows/graph_core.py`; `npm run test:py` green (32/32)
+- [x] Step 5 (DOCS): Fix Express 4→5.3, QA `[EMAIL_*]` placeholders, AGENTS ask/no-stall contradiction, run_workflow host requirement, stale EnableWriteTools mention; verify links/line limits
+- [ ] Step 6 (GATE): `npm run check:harness`, `npm run typecheck`, `npm run test:unit`, `npm run build` done; **`npm run test:e2e` pending**
+- [x] Step 7 (REMOTE): GitHub branch protection enabled on `main`: strict, required check "Verify Harness, Build, Unit & E2E", force-push/deletion off, enforce_admins off (read-back from API)
+- [ ] Step 8 (EVAL): Commit fixes → dispatch fresh independent evaluator for feat-001 with live probes → write `evaluations/feat-001.json` PASS → transition feat-001 to `done` only if certified
+- [ ] Step 9 (FINAL): Update progress/handoff/STATE, run fresh `./init.sh` after final edits, commit checkpoint
 
-- [x] Audit report persisted at `specs/audits/2026-12-19-harness-adversarial-audit.md` (English full report + Vietnamese summary; 2026-12-21), linked from `progress.md` and `session-handoff.md`.
-
-## Audit Outcome (2026-12-19)
-
-- Runtime `.agents/hooks.json` guards do not fire in this DeepSeek session; `.agents/logs/` has no entry from this session.
-- Python DAGs under `.agents/workflows/` are not executable here (host exposes only a JS `workflow` tool, no `run_workflow`).
-- On Antigravity, the anchored role/evaluator regex fails on the real `<USER_REQUEST>` envelope; evaluator PASS evidence accepts unrelated exit-0; CLI `--passWithNoTests` clears evidence; pre-staged files leak into workflow commits; workflow finalizer trusts pasted evaluator payload.
-- Do not mark harness features done or claim Tier S until fixed; `feat-001` remains `ready-for-eval` and still needs the independent evaluator artifact.
+## Recorded decisions / residual (accepted)
+- Phase 2 (signed evidence ledger, verifier-owned state-machine API, canonical protocol, DSH Cordis plugin, port 3 Python DAGs, multi-model canary) is deferred/dropped for now per Antigravity ROI review.
+- Residual: hooks remain advisory on DeepSeek Harness (no adapter); branch protection is the merge trust root; SHA paradox avoided by current process (evaluator records evaluatedCommit, done commit only touches state) not solved with out-of-Git state.
+- Plan updated with review outcome at `specs/plans/2026-12-21-model-agnostic-anti-hallucination-harness.md` section 0.

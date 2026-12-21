@@ -12,4 +12,4 @@
 
 1. Read `AGENTS.md`, `GEMINI.md`, `feature_list.json`, and `progress.md`.
 2. Run `npm run init` (Windows / macOS / Linux) or `./init.sh` (macOS / Linux) followed by `npm run test:e2e`.
-3. Note: the pull is already fast-forwarded to `origin/main` (`e7bfd05`) and the local UI-geometry work is committed in a checkpoint commit.
+3. Note: the pull is already fast-forwarded to `origin/main` (`e7bfd05`), local work is committed, and `main` is protected. Local branch is ahead of origin; push only after CI success (strict required check).

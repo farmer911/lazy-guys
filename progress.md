@@ -2,7 +2,7 @@
 
 ## Current State
 
-**Last Updated:** 2026-12-19 13:50
+**Last Updated:** 2026-12-21 10:35
 **Active Feature:** `feat-001` — 1-to-1 Electric Cobalt Studio Stitch UI & Zero-Fake Data Fidelity (`ready-for-eval`)
 **Approved Design Ground Truth:** Stitch `Portfolio Demo 01 — Electric Cobalt Studio` (`projects/15082605221977705976`, 35 screens)
 
@@ -50,16 +50,27 @@
   - **Anti-hallucination answer:** no harness can guarantee an agent never hallucinates. This repo materially reduces unverified completion claims (fresh gates, SHA-bound evaluator artifacts, evidence gate) but the decisive guarantees are not mechanically enforced on this host and are partly self-attested; treat its verdicts as evidence, not truth, and recheck live probes.
 
 - [x] **Audit report persisted (2026-12-21):** Saved the full English report with an executive + detailed Vietnamese summary at [specs/audits/2026-12-19-harness-adversarial-audit.md](specs/audits/2026-12-19-harness-adversarial-audit.md). Verdict unchanged: **not Tier A+/S**; the report lists verified strengths, blocking host/runtime gaps, and S-grade requirements.
+- [x] **Phase-1 trim applied after Antigravity review (2026-12-21):**
+  - Accepted the ROI review: **deferred/dropped** signed evidence ledger, verifier-owned state-machine API, canonical protocol, DSH Cordis plugin, port of 3 Python DAGs, and multi-model canary. Single trust root = **GitHub protected `main` + required CI check**.
+  - **Branch protection enabled** on `main`: required check `Verify Harness, Build, Unit & E2E`, strict (must be up to date), force-push/deletions disabled, `enforce_admins: false` (read-back from GitHub API).
+  - **`scripts/agent-hooks.mjs`:** accepts real `<USER_REQUEST>` envelope (role/evaluator regex now work); denies `--passWithNoTests` / `--pass-with-no-tests` / `passWithNoTests:` on CLI; `evaluatorTranscriptHasPassingProbe` now matches the call/result **batch** shape from real Antigravity transcripts, ignores `curl --version`/`--help`, rejects a batch containing any error, requires browser subagent success; evaluator PASS without an existing transcript fails closed.
+  - **`.agents/workflows/graph_core.py`:** `_is_stage_allowlisted` uses `posixpath.normpath` and rejects traversal/absolute paths; `stage_scoped_repo_changes` rejects pre-staged files outside the allowlist and validates `extra_paths`; `assert_feature_ready_to_start` validates status enum and **transitive** done-dependencies; `finalize_done_after_eval` requires full evaluator payload (featureId, evaluatorRole, verdict PASS, empty blockingIssues, non-empty liveChecks strings, all 4 rubric ≥7, summary, evaluatedCommit full-match — no prefix/empty); `run_mechanical_gate` returns structured failure (exit 127) on missing/unexecutable init; committed `git diff --name-status -z` detects rename source+dst outside role scope.
+  - **Docs/KB:** QA `[EMAIL_*]` examples replaced with valid email; Express 4 advice now Express 5-native with legacy ≤4 note; AGENTS ask/no-stall conflict aligned; Python DAG docs now state they **require a host with a Python `run_workflow` runner** (Antigravity) and do not run on DSH; stale `EnableWriteTools` param removed.
+  - **Verified:** `node --test scripts/agent-hooks.test.mjs` 38/38; `python3 -B -m unittest discover -s .agents/workflows -p 'test_*.py'` 32/32; full `npm run test:unit` (101 Node + 32 Python + 17 API + 17 Web RTL) green; `npm run typecheck` green; `npm run build` green (0 warnings in build); `npm run test:e2e` **5/5** (Playwright webServer stderr still has Node `NO_COLOR`/`FORCE_COLOR` warnings).
+  - **Residual (accepted):** hooks are still advisory/not firing on DeepSeek Harness (no adapter); CI guard code lives in the repo, so branch protection is the merge trust root; SHA paradox only avoided by current process (`evaluatedCommit` recorded before the state-only `done` commit) — no out-of-Git state store.
+  - **Plan status:** [specs/plans/2026-12-21-model-agnostic-anti-hallucination-harness.md](specs/plans/2026-12-21-model-agnostic-anti-hallucination-harness.md) updated with review outcome section 0 (Phase 1 applied, Phase 2 deferred).
+  - **feat-001:** remains `ready-for-eval`; independent evaluator still pending.
+
 - [x] **Model-agnostic anti-hallucination harness plan (2026-12-21):** Drafted [specs/plans/2026-12-21-model-agnostic-anti-hallucination-harness.md](specs/plans/2026-12-21-model-agnostic-anti-hallucination-harness.md) for review — threat model, trusted verifier/evidence ledger, verifier-owned state machine, DSH adapter, canonical protocol, bypass-closing tasks, cross-model conformance suite, acceptance criteria, rollout, and 8 review decisions. **Status: DRAFT, no harness code changed.**
 
 ### What's Next
 
-1. Dispatch an Independent Evaluator subagent against committed `HEAD` to evaluate `feat-001` and write `evaluations/feat-001.json` (or refine any real portfolio copy/data the user supplies next).
-2. For the harness: wire a DSH-native hook/plugin (or translate tool names and prompt envelope) so the runtime gates actually fire; then close the verified evaluator-evidence, CLI `--passWithNoTests`, scoped-staging, and workflow pre-flight gaps before claiming Tier S.
-3. Resolve the AGENTS.md vs task-guardrail approval contradiction and remove or qualify the "executable run_workflow" claims for this host.
+1. Dispatch an Independent Evaluator subagent against committed `HEAD` to evaluate `feat-001` and write `evaluations/feat-001.json` (Phase 1 harness fixes are committed; feat-001 is still `ready-for-eval`).
+2. **Deferred (Phase 2, per Antigravity ROI review):** DSH adapter, signed ledger, state-machine API, canonical protocol, port 3 Python DAGs, multi-model canary. Revisit only if DSH becomes the daily host or the harness becomes a separate product.
+3. Residual known limit: local hooks do not fire on this DeepSeek host; protected `main` + CI is the trust root for merges.
 
 ## Blockers / Risks
 
 - Running host (DeepSeek Harness) does not execute `.agents/hooks.json` and cannot run the Python `run_workflow` DAGs; runtime guard evidence in `.agents/logs/` is stale (last entry 2026-11-28, before this pull).
-- Even on Antigravity, prompt-envelope anchoring and evaluator-evidence transcript checks fail open (see audit above).
+- Even on Antigravity, identity/role still comes from prompt text (anchored `<USER_REQUEST>` envelope), so a prompt could still impersonate a role; anti-coaching remains keyword-limited. Hooks remain advisory until a host adapter exists.
 - Note: If Docker PostgreSQL already held prior `analytics_daily_metrics` rows from earlier sessions, `db/seed.sql` no longer inserts them on fresh DBs, while existing local volumes keep prior rows until truncated/recreated.

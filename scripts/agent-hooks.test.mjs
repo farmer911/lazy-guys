@@ -3123,3 +3123,172 @@ test('Cluster 2/3/4 Runtime Hook Hardening: enforces path-aware dirtyDomains, st
     fs.rmSync(tempRepo, { recursive: true, force: true });
   }
 });
+
+test('Phase-1 hook hardening: accepts real USER_REQUEST envelope, blocks CLI passWithNoTests, binds evaluator probe to same step/exit, requires successful browser call, fails closed without transcript', () => {
+  const tempRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'hook-phase1-'));
+  const okHarness = { validateHarnessFn: () => [], disableTelemetry: true };
+  try {
+    const wrappedPrompt =
+      '<USER_REQUEST>\n' +
+      '[AGENT_ROLE: fe]\n' +
+      'Implement feat-001 UI fix\n' +
+      '</USER_REQUEST>\n' +
+      '<ADDITIONAL_METADATA>\nThe current local time is: 2026-12-21T10:00:00+07:00.\n</ADDITIONAL_METADATA>';
+
+    // 1. USER_REQUEST envelope must yield role=fe and enforce the FE allowlist
+    const wrappedRoleAllow = evaluateHookEvent(
+      {
+        hookEventName: 'PreToolUse',
+        lastUserInput: wrappedPrompt,
+        toolCall: { name: 'write_file', args: { Path: path.join(tempRepo, 'apps/web/src/allowed.ts') } },
+      },
+      { rootDir: tempRepo, ...okHarness }
+    );
+    assert.equal(wrappedRoleAllow.decision, 'allow', 'FE write inside apps/web must be allowed inside USER_REQUEST envelope');
+
+    const wrappedRoleDeny = evaluateHookEvent(
+      {
+        hookEventName: 'PreToolUse',
+        lastUserInput: wrappedPrompt,
+        toolCall: { name: 'write_file', args: { Path: path.join(tempRepo, 'apps/api/src/denied.ts') } },
+      },
+      { rootDir: tempRepo, ...okHarness }
+    );
+    assert.equal(wrappedRoleDeny.decision, 'deny', 'FE write to apps/api must be denied inside USER_REQUEST envelope');
+
+    const wrappedEvaluator = evaluateHookEvent(
+      {
+        hookEventName: 'PreToolUse',
+        lastUserInput:
+          '<USER_REQUEST>\n' +
+          '[AGENT_ROLE: qa]\n' +
+          'You are an Independent Skeptical QA & Recruiter Product Evaluator for the `lazy-guy` portfolio monorepo.\n' +
+          'Commit SHA under evaluation: abc1234\n' +
+          '</USER_REQUEST>\n<ADDITIONAL_METADATA>\nThe current local time is: 2026-12-21T10:00:00+07:00.\n</ADDITIONAL_METADATA>',
+        toolCall: {
+          name: 'write_file',
+          args: { Path: path.join(tempRepo, 'evaluations/feat-001.json'), Content: JSON.stringify({ verdict: 'FAIL', blockingIssues: ['x'] }) },
+        },
+      },
+      { rootDir: tempRepo, ...okHarness }
+    );
+    assert.equal(wrappedEvaluator.decision, 'allow', 'Evaluator inside USER_REQUEST envelope must be recognized (FAIL write allowed)');
+
+    // 2. CLI --passWithNoTests must be denied on verification/test commands
+    for (const bypass of [
+      'npm run test --workspace=apps/web -- --passWithNoTests',
+      'npm run test --workspace=apps/api --passWithNoTests',
+      'npx vitest run --passWithNoTests',
+      'npm run test:unit -- --pass-with-no-tests',
+    ]) {
+      const res = evaluateHookEvent(
+        {
+          hookEventName: 'PreToolUse',
+          lastUserInput: 'verify',
+          toolCall: { name: 'run_command', args: { CommandLine: bypass } },
+        },
+        { rootDir: tempRepo, ...okHarness }
+      );
+      assert.equal(res.decision, 'deny', `CLI --passWithNoTests must be denied: ${bypass}`);
+    }
+    const normalTest = evaluateHookEvent(
+      {
+        hookEventName: 'PreToolUse',
+        lastUserInput: 'verify',
+        toolCall: { name: 'run_command', args: { CommandLine: 'npm run test --workspace=apps/web' } },
+      },
+      { rootDir: tempRepo, ...okHarness }
+    );
+    assert.equal(normalTest.decision, 'allow', 'Normal workspace test command must still be allowed');
+
+    // 3. Evaluator PASS: probe call and exit 0 must belong to the same result batch (real Antigravity transcript shape)
+    const evalPrompt =
+      '[AGENT_ROLE: qa]\n' +
+      'You are an Independent Skeptical QA & Recruiter Product Evaluator for the `lazy-guy` portfolio monorepo.\n' +
+      'Commit SHA under evaluation: abc1234\n' +
+      `Workspace Root: ${tempRepo}\n`;
+    const evalPassArgs = {
+      Path: path.join(tempRepo, 'evaluations/feat-001.json'),
+      Content: JSON.stringify({ featureId: 'feat-001', verdict: 'PASS', blockingIssues: [] }),
+    };
+    const splitTranscript = path.join(tempRepo, 'split.jsonl');
+    fs.writeFileSync(
+      splitTranscript,
+      [
+        JSON.stringify({ step_index: 1, type: 'PLANNER_RESPONSE', tool_calls: [{ name: 'run_command', args: { CommandLine: 'npm run test:e2e' } }] }),
+        JSON.stringify({ step_index: 2, type: 'GENERIC', content: 'Command exited with code 1.\n5 failed' }),
+        JSON.stringify({ step_index: 3, type: 'GENERIC', exit_code: 0, content: 'unrelated ok' }),
+      ].join('\n') + '\n'
+    );
+    const splitPass = evaluateHookEvent(
+      { hookEventName: 'PreToolUse', lastUserInput: evalPrompt, transcriptPath: splitTranscript, toolCall: { name: 'write_file', args: evalPassArgs } },
+      { rootDir: tempRepo, ...okHarness }
+    );
+    assert.equal(splitPass.decision, 'deny', 'Failed probe result must not be rescued by an unrelated later exit_code 0');
+
+    const versionTranscript = path.join(tempRepo, 'curl-version.jsonl');
+    fs.writeFileSync(
+      versionTranscript,
+      [
+        JSON.stringify({ step_index: 1, type: 'PLANNER_RESPONSE', tool_calls: [{ name: 'run_command', args: { CommandLine: 'curl --version' } }] }),
+        JSON.stringify({ step_index: 2, type: 'GENERIC', content: 'Command exited with code 0.\ncurl 8.0' }),
+      ].join('\n') + '\n'
+    );
+    const versionPass = evaluateHookEvent(
+      { hookEventName: 'PreToolUse', lastUserInput: evalPrompt, transcriptPath: versionTranscript, toolCall: { name: 'write_file', args: evalPassArgs } },
+      { rootDir: tempRepo, ...okHarness }
+    );
+    assert.equal(versionPass.decision, 'deny', 'curl --version is not a live runtime probe');
+
+    const sameStepTranscript = path.join(tempRepo, 'same-batch.jsonl');
+    fs.writeFileSync(
+      sameStepTranscript,
+      [
+        JSON.stringify({ step_index: 1, type: 'PLANNER_RESPONSE', tool_calls: [{ name: 'run_command', args: { CommandLine: 'npm run test:e2e' } }] }),
+        JSON.stringify({ step_index: 2, type: 'GENERIC', content: 'Command exited with code 0.\n5 passed' }),
+      ].join('\n') + '\n'
+    );
+    const sameStepPass = evaluateHookEvent(
+      { hookEventName: 'PreToolUse', lastUserInput: evalPrompt, transcriptPath: sameStepTranscript, toolCall: { name: 'write_file', args: evalPassArgs } },
+      { rootDir: tempRepo, ...okHarness }
+    );
+    assert.equal(sameStepPass.decision, 'allow', 'Successful probe batch must allow evaluator PASS');
+
+    const noTranscriptPass = evaluateHookEvent(
+      { hookEventName: 'PreToolUse', lastUserInput: evalPrompt, transcriptPath: path.join(tempRepo, 'missing.jsonl'), toolCall: { name: 'write_file', args: evalPassArgs } },
+      { rootDir: tempRepo, ...okHarness }
+    );
+    assert.equal(noTranscriptPass.decision, 'deny', 'Evaluator PASS without an existing transcript must fail closed');
+
+    // 4. Browser subagent call must be successful; a failed browser call must not authorize PASS
+    const browserFailTranscript = path.join(tempRepo, 'browser-fail.jsonl');
+    fs.writeFileSync(
+      browserFailTranscript,
+      [
+        JSON.stringify({ step_index: 1, type: 'PLANNER_RESPONSE', tool_calls: [{ name: 'invoke_subagent', args: { TypeName: 'browser', Prompt: 'open localhost:5173' } }] }),
+        JSON.stringify({ step_index: 2, type: 'GENERIC', status: 'ERROR', content: 'Command exited with code 1.\nbrowser failed' }),
+      ].join('\n') + '\n'
+    );
+    const browserFailPass = evaluateHookEvent(
+      { hookEventName: 'PreToolUse', lastUserInput: evalPrompt, transcriptPath: browserFailTranscript, toolCall: { name: 'write_file', args: evalPassArgs } },
+      { rootDir: tempRepo, ...okHarness }
+    );
+    assert.equal(browserFailPass.decision, 'deny', 'Failed browser subagent call must not authorize evaluator PASS');
+
+    const browserOkTranscript = path.join(tempRepo, 'browser-ok.jsonl');
+    fs.writeFileSync(
+      browserOkTranscript,
+      [
+        JSON.stringify({ step_index: 1, type: 'PLANNER_RESPONSE', tool_calls: [{ name: 'invoke_subagent', args: { TypeName: 'browser', Prompt: 'open localhost:5173' } }] }),
+        JSON.stringify({ step_index: 2, type: 'GENERIC', content: 'Browser subagent completed.\nRendered localhost:5173' }),
+      ].join('\n') + '\n'
+    );
+    const browserOkPass = evaluateHookEvent(
+      { hookEventName: 'PreToolUse', lastUserInput: evalPrompt, transcriptPath: browserOkTranscript, toolCall: { name: 'write_file', args: evalPassArgs } },
+      { rootDir: tempRepo, ...okHarness }
+    );
+    assert.equal(browserOkPass.decision, 'allow', 'Successful browser subagent batch must allow evaluator PASS');
+  } finally {
+    fs.rmSync(tempRepo, { recursive: true, force: true });
+  }
+});

@@ -9,7 +9,7 @@ Execute a written plan inline, task by task, with strict TDD per task, crash-saf
 
 **Core principle:** Do not pause between tasks to ask "should I continue?". Decide minor ambiguities against the spec and record each as `Ruling: <decision> — <why> — <risk>` in the ledger. Stop only for destructive actions, security-sensitive changes, shared-branch merges/pushes, or a broken spec/plan.
 
-Prefer `.agents/workflows/feature_delivery.py` (`run_workflow`) for full-stack `feature_list.json` features needing role isolation; inline execution still ends with the mandatory `evaluating-features` gate before marking a feature `"done"`.
+Prefer `.agents/workflows/feature_delivery.py` (`run_workflow`) for full-stack `feature_list.json` features needing role isolation **when the host provides a Python `run_workflow` runner** (e.g. Antigravity); on a host without one (e.g. DeepSeek Harness JS `workflow`), execute inline. Inline execution still ends with the mandatory `evaluating-features` gate before marking a feature `"done"`.
 
 ## Setup
 

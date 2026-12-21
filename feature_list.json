@@ -6,7 +6,7 @@
       "description": "Implement 1-to-1 Electric Cobalt Studio UI (projects/15082605221977705976) across apps/web (Light/Dark tokens, Public Sans/Space Grotesk/Inter/JetBrains Mono typography, Navbar pill bar + segmented theme toggle + 44px mobile drawer, Home 7/5 hero + telemetry card + KPI + featured architecture cards, Projects spotlight + chip rail + standards, Case Study 5-chapter ADR deep dive, Experience & CV 7/5 timeline + skillset matrix, Contact 5/7 channels/FAQ + drag-drop PDF form), remove fake fallbackProfile and seeded fake analytics rows, and verify with RTL + responsive E2E + live screenshots.",
       "dependencies": [],
       "status": "ready-for-eval",
-      "evidence": "2026-12-19 after pulling origin/main to e7bfd05: ./init.sh exit 0 (100 Node + 25 Python + 17 API PostgreSQL integration + 17/17 Web RTL; 0 build warnings) and npm run test:e2e 5/5 (5xx network listener + 2D >=12px card border-inset & zero-overlap geometry invariants) across 375x812/768x1024/1280x800 Light & Dark in both EN and VI on all 5 routes. Playwright webServer stderr emits Node NO_COLOR/FORCE_COLOR warnings."
+      "evidence": "2026-12-21 after Phase 1 harness fixes: npm run test:unit green (101 Node + 32 Python + 17 PostgreSQL API + 17 Web RTL), ./init.sh exit 0, npm run typecheck/build exit 0, npm run test:e2e 5/5 on 2026-12-21 (5xx listener + 2D geometry invariants, EN/VI, Light/Dark, 1280/768/375). Playwright webServer stderr emits Node NO_COLOR/FORCE_COLOR warnings. Pending independent evaluator PASS at current HEAD."
     }
   ]
 }

@@ -13,7 +13,7 @@ If you were dispatched as a subagent (or Role-DAG worker with `[AGENT_ROLE: ...]
 
 Pick **one** mode — never stack both ceremonies on the same task:
 
-1. **Multi-Agent Role-DAG (`run_workflow`):** For full-stack `feature_list.json` delivery or multi-domain bugs, run `.agents/workflows/{project_init,feature_delivery,bugfix}.py`. Skip `brainstorming` / `writing-plans` / `executing-plans`.
+1. **Multi-Agent Role-DAG (`run_workflow`):** For full-stack `feature_list.json` delivery or multi-domain bugs, run `.agents/workflows/{project_init,feature_delivery,bugfix}.py` **only on a host with a Python `run_workflow` runner** (requires `agent()`, `phase()`, `log()`, `WORKSPACES` globals, e.g. Antigravity). On DeepSeek Harness (JS `workflow` only), use the single-agent path below. Skip `brainstorming` / `writing-plans` / `executing-plans` in Role-DAG mode.
 2. **Single-Agent Session:** Match the narrowest skill whose `Use when...` trigger fits and whose `Not for...` boundary does not exclude the task:
    - Ambiguous new feature/design → `brainstorming` → `writing-plans` → `executing-plans`
    - Isolated branch/worktree setup → `using-git-worktrees`

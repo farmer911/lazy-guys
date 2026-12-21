@@ -1,10 +1,24 @@
 # Kế hoạch: Harness model-agnostic, chống hallucination cho lazy-guys
 
-> **Trạng thái:** DRAFT — chờ review. Chưa triển khai thay đổi runtime nào.
+> **Trạng thái:** REVIEWED 2026-12-21 — **chỉ Phase 1 cắt gọn được duyệt & apply**; phần còn lại (signed ledger, state-machine API, canonical protocol, DSH plugin, port 3 DAG, multi-model canary) **hoãn/bỏ ở giai đoạn này**.
 > **Ngày:** 2026-12-21
 > **Xuất phát từ:** [Adversarial audit 2026-12-19](../audits/2026-12-19-harness-adversarial-audit.md)
 > **Phạm vi:** mọi model và host (DeepSeek Harness, Antigravity, agent hỗ trợ MCP, CI runner).
 > **Tài liệu liên quan:** [AGENTS.md](../../AGENTS.md), [.agents/hooks.json](../../.agents/hooks.json), [check-harness.mjs](../../scripts/check-harness.mjs), [agent-hooks.mjs](../../scripts/agent-hooks.mjs), [graph_core.py](../../.agents/workflows/graph_core.py)
+
+## 0. Kết quả review 2026-12-21 — Phase 1 đã chốt & apply
+
+Antigravity review (accepted) chỉ ra: (a) YAGNI/ROI — custom signed ledger, state-machine API, protocol, DSH plugin, DAG port, multi-model canary là quá nặng cho repo 1 feature; (b) nghịch lý SHA — evidence gắn `exact HEAD + diffHash` sẽ tự hết hiệu lực khi commit `feature_list.json` → `done`; (c) bỏ sót bản vá `<USER_REQUEST>`; (d) GitHub Actions + Branch Protection có thể là trust root đủ dùng; (e) `--passWithNoTests` CLI và các lỗi `graph_core.py` cần vá rẻ.
+
+**Chốt:** Trust root duy nhất = **GitHub protected `main` + required CI check**. Ngày 2026-12-21 đã bật protection: required check `Verify Harness, Build, Unit & E2E` (strict), cấm force-push/xoá branch, không yêu cầu approval. Không dựng signed ledger/state API.
+
+**Phase 1 đã apply (2026-12-21):**
+- `scripts/agent-hooks.mjs`: nhận `<USER_REQUEST>` envelope cho role/evaluator; chặn `--passWithNoTests`/`passWithNoTests` trên CLI; `evaluatorTranscriptHasPassingProbe` bind probe với batch kết quả thật (cùng lần gọi), reject `curl --version`, reject batch có lỗi, browser subagent phải thành công; PASS không transcript → fail closed.
+- `.agents/workflows/graph_core.py`: chuẩn hoá allowlist (`posixpath.normpath`, reject traversal/absolute), chặn pre-staged ngoài allowlist + validate `extra_paths`; status enum hợp lệ + dependency bắc cầu; finalizer validate đủ evaluator schema (role, rubric, liveChecks, summary, full SHA match — không nhận prefix/empty), `run_mechanical_gate` fail-closed khi thiếu executable; phát hiện committed `git mv` ra ngoài role scope.
+- Docs/KB: Express 4 → Express 5.3 (ghi chú legacy ≤4), QA `[EMAIL_*]` → email ví dụ hợp lệ, AGENTS approval contradiction, ghi rõ Python DAG cần host `run_workflow`, bỏ `EnableWriteTools` stale.
+- `feat-001` vẫn `ready-for-eval`; chỉ được `done` sau evaluator độc lập PASS.
+
+**Chưa giải quyết (residual, chấp nhận có ý thức):** hook Antigravity vẫn là advisory trên DeepSeek Harness (không có adapter); `agent-hooks.mjs`/CI workflow vẫn do agent cùng quyền sửa — branch protection chỉ bảo vệ merge, không bảo vệ code gate tự thân; SHA paradox được tránh bằng quy trình hiện tại (evaluator ghi `evaluatedCommit` = commit được đánh giá, commit `done` sau đó chỉ chạm state) chứ chưa có state ngoài Git.
 
 ## 1. Mục tiêu và định nghĩa thành công
 

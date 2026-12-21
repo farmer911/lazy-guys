@@ -39,7 +39,7 @@ Register response listeners **before** clicking so fast local responses cannot r
 test('awaits live POST response without hardcoded sleeps', async ({ page }) => {
   await page.goto('/');
   await page.getByLabel('Name').fill('Alex Nguyen');
-  await page.getByLabel('Email').fill('alex@company.io');
+  await page.getByLabel('Email').fill('alex.nguyen@example.com');
   await page.getByLabel('Message').fill('Let us schedule a technical interview.');
 
   const contactResponse = page.waitForResponse(

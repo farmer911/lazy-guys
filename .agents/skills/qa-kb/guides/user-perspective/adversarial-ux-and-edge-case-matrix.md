@@ -24,7 +24,7 @@ test('rejects whitespace-only fields, ignores IME composition Enter, and blocks 
 
   // 1. Whitespace-only input must fail trim validation (never submit blank spaces)
   await page.getByLabel('Name').fill('   ');
-  await page.getByLabel('Email').fill('recruiter@acme.dev');
+  await page.getByLabel('Email').fill('linh.tran@example.com');
   await page.getByLabel('Message').fill('   \n\t  ');
   await page.getByRole('button', { name: /send message/i }).click();
   await expect(page.getByRole('alert').first()).toBeVisible();

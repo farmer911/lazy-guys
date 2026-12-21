@@ -2,6 +2,7 @@ import datetime
 import inspect
 import json
 import os
+import posixpath
 import subprocess
 
 MAX_ESCALATION_RETRIES = 2
@@ -371,14 +372,27 @@ def assert_role_diff_compliance(
         current_head = get_head_sha(cwd)
         if current_head and current_head != baseline_head:
             committed = subprocess.check_output(
-                ["git", "diff", "--name-only", "-z", f"{baseline_head}..{current_head}"],
+                ["git", "diff", "--name-status", "-z", f"{baseline_head}..{current_head}"],
                 cwd=cwd,
                 text=True,
             )
-            tokens = committed.split("\0") if "\0" in committed else committed.splitlines()
-            for tok in tokens:
-                if tok.strip():
-                    new_changes.add(tok.strip().replace("\\", "/"))
+            parts = committed.split("\0") if "\0" in committed else committed.splitlines()
+            idx = 0
+            while idx < len(parts):
+                status = parts[idx]
+                idx += 1
+                if not status:
+                    continue
+                if status[0] in ("R", "C") and idx + 1 < len(parts):
+                    src, dst = parts[idx], parts[idx + 1]
+                    idx += 2
+                    new_changes.add(src.strip().replace("\\", "/"))
+                    new_changes.add(dst.strip().replace("\\", "/"))
+                elif idx < len(parts):
+                    path_token = parts[idx]
+                    idx += 1
+                    if path_token.strip():
+                        new_changes.add(path_token.strip().replace("\\", "/"))
 
     violations = [
         rel
@@ -574,6 +588,13 @@ def run_mechanical_gate(
             check=False,
             timeout=timeout_seconds,
         )
+    except (FileNotFoundError, PermissionError, OSError) as exc:
+        return {
+            "ok": False,
+            "exitCode": 127,
+            "timedOut": False,
+            "outputTail": f"[cannot execute {' '.join(init_cmd)}: {exc}]",
+        }
     except subprocess.TimeoutExpired as exc:
         partial = _coerce_output_text(exc.output) + "\n" + _coerce_output_text(exc.stderr)
         return {
@@ -601,6 +622,13 @@ def run_mechanical_gate(
             check=False,
             timeout=timeout_seconds,
         )
+    except (FileNotFoundError, PermissionError, OSError) as exc:
+        return {
+            "ok": False,
+            "exitCode": 127,
+            "timedOut": False,
+            "outputTail": f"[cannot execute {' '.join(e2e_cmd)}: {exc}]",
+        }
     except subprocess.TimeoutExpired as exc:
         partial = _coerce_output_text(exc.output) + "\n" + _coerce_output_text(exc.stderr)
         return {
@@ -637,6 +665,13 @@ def assert_feature_ready_to_start(cwd: str, feature_id: str) -> dict:
     if target is None:
         raise ValueError(f"Feature not found in feature_list.json: {feature_id}")
 
+    valid_statuses = {"not-started", "in-progress", "ready-for-eval", "done"}
+    for item in features:
+        if item.get("status") not in valid_statuses:
+            raise ValueError(
+                f"Feature '{item.get('id')}' has invalid status '{item.get('status')}'"
+            )
+
     status = target.get("status")
     if status == "done":
         raise ValueError(
@@ -653,20 +688,31 @@ def assert_feature_ready_to_start(cwd: str, feature_id: str) -> dict:
             f"One feature at a time violated: cannot start '{feature_id}' while {', '.join(other_active)} is active"
         )
 
-    for dep_id in target.get("dependencies") or []:
-        dep = by_id.get(dep_id)
-        if dep is None:
-            raise ValueError(f"Feature '{feature_id}' references unknown dependency '{dep_id}'")
-        if dep.get("status") != "done":
-            raise ValueError(
-                f"Feature '{feature_id}' depends on '{dep_id}' ({dep.get('status')}), which is not 'done'"
-            )
+    def _require_done_transitive(start_id: str, trail: set[str]) -> None:
+        for dep_id in by_id[start_id].get("dependencies") or []:
+            dep = by_id.get(dep_id)
+            if dep is None:
+                raise ValueError(f"Feature '{start_id}' references unknown dependency '{dep_id}'")
+            if dep.get("status") != "done":
+                raise ValueError(
+                    f"Feature '{feature_id}' depends on '{dep_id}' ({dep.get('status')}), which is not 'done'"
+                )
+            if dep_id in trail:
+                raise ValueError(f"Dependency cycle detected involving '{dep_id}'")
+            _require_done_transitive(dep_id, trail | {dep_id})
+
+    _require_done_transitive(feature_id, {feature_id})
 
     return target
 
 
 def _is_stage_allowlisted(rel_path: str) -> bool:
-    norm = rel_path.replace("\\", "/").lstrip("./")
+    raw = str(rel_path).replace("\\", "/")
+    if not raw or raw.startswith("/") or (len(raw) > 1 and raw[1] == ":"):
+        return False
+    norm = posixpath.normpath(raw)
+    if norm == "." or norm.startswith("../") or "/../" in norm or norm == "..":
+        return False
     for prefix in WORKFLOW_STAGE_ALLOWLIST:
         if prefix.endswith("/"):
             if norm.lower().startswith(prefix.lower()):
@@ -676,19 +722,38 @@ def _is_stage_allowlisted(rel_path: str) -> bool:
     return False
 
 
+def _staged_paths(cwd: str) -> list[str]:
+    staged_raw = subprocess.check_output(
+        ["git", "diff", "--cached", "--name-only", "-z"], cwd=cwd, text=True
+    )
+    return [line.strip().replace("\\", "/") for line in staged_raw.split("\0") if line.strip()]
+
+
 def stage_scoped_repo_changes(cwd: str, extra_paths: list[str] | None = None) -> list[str]:
     candidates = [rel for rel in sorted(get_dirty_files(cwd)) if _is_stage_allowlisted(rel)]
     for extra in extra_paths or []:
-        norm_extra = extra.replace("\\", "/")
+        if not _is_stage_allowlisted(extra):
+            raise PermissionError(
+                f"Extra path '{extra}' is outside WORKFLOW_STAGE_ALLOWLIST and cannot be staged"
+            )
+        norm_extra = posixpath.normpath(str(extra).replace("\\", "/"))
         if norm_extra not in candidates:
             candidates.append(norm_extra)
+    pre_staged = [rel for rel in _staged_paths(cwd) if not _is_stage_allowlisted(rel)]
+    if pre_staged:
+        raise PermissionError(
+            "Pre-staged file(s) outside WORKFLOW_STAGE_ALLOWLIST: " + ", ".join(sorted(pre_staged))
+        )
     if not candidates:
         return []
     subprocess.run(["git", "add", "--", *candidates], cwd=cwd, check=True)
-    staged_raw = subprocess.check_output(
-        ["git", "diff", "--cached", "--name-only"], cwd=cwd, text=True
-    )
-    return [line.strip() for line in staged_raw.splitlines() if line.strip()]
+    staged = _staged_paths(cwd)
+    out_of_scope = [rel for rel in staged if not _is_stage_allowlisted(rel)]
+    if out_of_scope:
+        raise PermissionError(
+            "Staged file(s) outside WORKFLOW_STAGE_ALLOWLIST: " + ", ".join(sorted(out_of_scope))
+        )
+    return staged
 
 
 def _cleanup_stale_non_pass_evaluation(cwd: str, feature_id: str) -> list[str]:
@@ -788,14 +853,50 @@ def finalize_done_after_eval(
 
     with open(eval_full_path, encoding="utf-8") as handle:
         eval_report = json.load(handle)
-    recorded_sha = str(eval_report.get("evaluatedCommit") or commit_sha).strip()
-    if recorded_sha and commit_sha and not (
+    if not isinstance(eval_report, dict):
+        raise ValueError("Evaluation artifact must be a JSON object")
+    if eval_report.get("featureId") != feature_id:
+        raise ValueError(
+            f"Evaluation artifact featureId '{eval_report.get('featureId')}' does not match '{feature_id}'"
+        )
+    if eval_report.get("evaluatorRole") != "independent-evaluator":
+        raise ValueError("Evaluation artifact must have evaluatorRole='independent-evaluator'")
+    if eval_report.get("verdict") != "PASS":
+        raise ValueError("Evaluation artifact verdict must be PASS before marking done")
+    if eval_report.get("blockingIssues") != []:
+        raise ValueError("Evaluation artifact blockingIssues must be an empty list")
+    live_checks = eval_report.get("liveChecks")
+    if not isinstance(live_checks, list) or not live_checks or not all(
+        isinstance(item, str) and item.strip() for item in live_checks
+    ):
+        raise ValueError("Evaluation artifact liveChecks must be a non-empty list of strings")
+    rubric = eval_report.get("rubric")
+    rubric_keys = (
+        "functionalCompleteness",
+        "recruiterUxClarity",
+        "visualCraftResponsiveness",
+        "codeTestHygiene",
+    )
+    if not isinstance(rubric, dict):
+        raise ValueError("Evaluation artifact rubric must be an object")
+    for key in rubric_keys:
+        score = rubric.get(key)
+        if isinstance(score, bool) or not isinstance(score, (int, float)) or not (7 <= score <= 10):
+            raise ValueError(f"Evaluation artifact rubric.{key} must be between 7 and 10")
+    if not str(eval_report.get("summary") or "").strip():
+        raise ValueError("Evaluation artifact summary must be non-empty")
+    recorded_sha = str(eval_report.get("evaluatedCommit") or "").strip()
+    if not recorded_sha:
+        raise ValueError("Evaluation artifact must include evaluatedCommit")
+    if not all(c in "0123456789abcdefABCDEF" for c in recorded_sha) or not (7 <= len(recorded_sha) <= 40):
+        raise ValueError(f"Evaluation artifact evaluatedCommit '{recorded_sha}' must be a 7-40 char git SHA")
+    if not commit_sha or not (
         recorded_sha.startswith(commit_sha) or commit_sha.startswith(recorded_sha)
     ):
         raise ValueError(
             f"Evaluation artifact evaluatedCommit '{recorded_sha}' does not match staged commit '{commit_sha}'"
         )
-    cited_sha = recorded_sha or commit_sha
+    cited_sha = recorded_sha
 
     target_item["status"] = "done"
     target_item["evidence"] = (
