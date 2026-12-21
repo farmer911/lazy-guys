@@ -159,7 +159,7 @@
   }
 
   .input-control {
-    @apply min-h-12 w-full rounded-xl border border-outline-variant/40 bg-surface-low px-3.5 py-2.5 text-base text-on-surface placeholder:text-on-surface-variant/60 transition-colors focus-visible:border-primary focus-visible:bg-surface-lowest focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 sm:min-h-11 sm:text-sm;
+    @apply min-h-12 w-full rounded-xl border border-outline-variant/40 bg-surface-low px-3.5 py-2.5 text-base text-on-surface placeholder:text-on-surface-variant transition-colors focus-visible:border-primary focus-visible:bg-surface-lowest focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 sm:min-h-11 sm:text-sm;
   }
 
   .heading-hero {

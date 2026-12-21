@@ -33,7 +33,40 @@ test('seed upserts propagate removed/broken link columns to an existing database
 
 test('seed contains an idempotent cleanup for legacy seeded analytics rows', () => {
   assert.match(seed, /DELETE\s+FROM\s+analytics_daily_metrics/i);
-  for (const date of ['2026-11-23', '2026-11-24', '2026-11-25']) {
-    assert.match(seed, new RegExp(date));
+  assert.match(seed, /2026-11-23/);
+  assert.match(seed, /2026-11-28/);
+});
+
+
+test('seed contains no unsubstantiated performance or coverage claims', () => {
+  for (const claim of [
+    'Lighthouse Production',
+    'E2E Critical Coverage',
+    '100/100',
+    '94%',
+    'Zero-CLS skeletons',
+    'CLS =',
+    '0.000 CLS',
+    '0.000',
+    '0.146',
+    '-45%',
+    '45%',
+    '4.2x',
+    '-32%',
+    '50k+',
+    '650 ms',
+    '18 ms',
+    '168 kB',
+    '114 kB',
+    '14 ms',
+    '15 ms',
+  ]) {
+    assert.ok(!seed.includes(claim), `seed still contains unsubstantiated claim: ${claim}`);
   }
+});
+
+test('seed cleanup removes all legacy fixture analytics dates and their child rows', () => {
+  assert.match(seed, /DELETE FROM analytics_daily_metrics[\s\S]*?2026-11-23[\s\S]*?2026-11-28/);
+  assert.match(seed, /DELETE FROM analytics_daily_visitors[\s\S]*?2026-11-23[\s\S]*?2026-11-28/);
+  assert.match(seed, /DELETE FROM analytics_daily_pages[\s\S]*?2026-11-23[\s\S]*?2026-11-28/);
 });

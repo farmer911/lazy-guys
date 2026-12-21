@@ -315,4 +315,12 @@ describe('AppRoutes (1-to-1 Stitch Pages & Zero-Fake Loading/Error Boundaries)',
       screen.getByText('Tôi có thể đính kèm link JD hoặc file PDF trực tiếp không?')
     ).toBeInTheDocument();
   });
+
+  it('keeps the footer CTA inside Suspense so no banner mounts during lazy-route skeletons (zero loading shift)', async () => {
+    renderRoute('/projects');
+    expect(await screen.findByRole('heading', { level: 1, name: /selected engineering work/i })).toBeInTheDocument();
+    expect(screen.getByTestId('recruiter-footer-cta-banner')).toBeInTheDocument();
+    expect(screen.queryByText('Verified Metric')).not.toBeInTheDocument();
+  });
+
 });

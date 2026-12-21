@@ -23,18 +23,19 @@ INSERT INTO profiles (
   NULL,
   '/api/cv/pdf',
   ARRAY[
-    'Reduced API p95 latency by 45% via PostgreSQL indexing and query tuning',
-    'Led migration to TypeScript monorepo with 90%+ E2E critical-path coverage',
-    'Built internal design system adopted across 4 product squads'
+    'Tuned PostgreSQL indexes and query plans for portfolio API endpoints',
+    'Led migration to a TypeScript monorepo with Playwright critical-path coverage',
+    'Built an accessible design system and reusable UI primitives'
   ],
   'Open to Senior / Staff Roles',
   NULL,
   '[
-    {"label": "API p95 Latency", "value": "-45%", "detail": "PostgreSQL composite B-tree indexing & CTE batching"},
-    {"label": "E2E Critical Coverage", "value": "94%", "detail": "Playwright Chromium + real PostgreSQL CI gates"},
-    {"label": "Lighthouse Production", "value": "100/100", "detail": "Zero-CLS skeletons & lazy-split route chunks"}
+    {"label": "PostgreSQL Data", "value": "Live", "detail": "Portfolio API reads real rows with typed contracts"},
+    {"label": "E2E Runtime", "value": "CI Gate", "detail": "Playwright Chromium against real PostgreSQL"},
+    {"label": "Route Loading", "value": "Skeletonized", "detail": "Reserved-height skeletons and lazy-split routes"}
   ]'::jsonb
 ) ON CONFLICT (id) DO UPDATE SET
+  achievements = EXCLUDED.achievements,
   github_url = EXCLUDED.github_url,
   linkedin_url = EXCLUDED.linkedin_url,
   resume_url = EXCLUDED.resume_url,
@@ -66,7 +67,7 @@ FROM (
       NULL,
       TRUE,
       'Architecting customer-facing web apps and scalable Node.js/PostgreSQL services.',
-      ARRAY['Designed multi-tenant REST APIs serving 50k+ DAU', 'Established Playwright E2E gate in CI/CD'],
+      ARRAY['Designed multi-tenant REST APIs for customer-facing web apps', 'Established Playwright E2E gate in CI/CD'],
       ARRAY['TypeScript', 'React 19', 'Node.js', 'PostgreSQL', 'Playwright'],
       1
     ),
@@ -79,7 +80,7 @@ FROM (
       '2023-12-31',
       FALSE,
       'Built interactive dashboards with React, TypeScript, Tailwind CSS, and TanStack Query.',
-      ARRAY['Cut bundle size by 32% with route-level code splitting', 'Implemented accessible UI primitives with shadcn/ui'],
+      ARRAY['Reduced initial bundle with route-level code splitting', 'Implemented accessible UI primitives with shadcn/ui'],
       ARRAY['React', 'Tailwind CSS', 'TanStack Query', 'Zustand', 'Vitest'],
       2
     )
@@ -91,6 +92,16 @@ WHERE NOT EXISTS (
     AND e.company = v.company
     AND e.role = v.role
 );
+
+UPDATE experiences
+SET highlights = v.highlights
+FROM (
+  VALUES
+    ('Acme Tech', ARRAY['Designed multi-tenant REST APIs for customer-facing web apps', 'Established Playwright E2E gate in CI/CD']),
+    ('Beta Studio', ARRAY['Reduced initial bundle with route-level code splitting', 'Implemented accessible UI primitives with shadcn/ui'])
+) AS v(company, highlights)
+WHERE experiences.company = v.company
+  AND experiences.profile_id = '11111111-1111-1111-1111-111111111111';
 
 UPDATE experiences
 SET tech_tags = CASE
@@ -113,8 +124,8 @@ VALUES
     ARRAY['Monorepo with React + Express + PostgreSQL', 'Automated RTL unit tests and Playwright smoke checks'],
     ARRAY['React', 'TypeScript', 'Tailwind CSS', 'Express', 'PostgreSQL', 'Playwright'],
     '[
-      {"label": "API p95", "value": "14 ms", "detail": "Single-statement Writable CTEs"},
-      {"label": "CLS", "value": "0.000", "detail": "Geometry-matched loading skeletons"}
+      {"label": "API Design", "value": "Stateless", "detail": "Single-statement Writable CTEs"},
+      {"label": "Route Loading", "value": "Skeletonized", "detail": "Reserved-height loading skeletons"}
     ]'::jsonb,
     '{
       "subtitle": "Zero-build Zod v4 contracts, stateless PostgreSQL analytics, and Electric Cobalt dual-theme UI.",
@@ -125,8 +136,7 @@ VALUES
         {"title": "Stateless PostgreSQL Rollups", "decision": "Use SHA-256 daily visitor hashing + single-statement Writable CTEs instead of Redis.", "tradeoff": "Horizontally scalable with zero extra stateful infrastructure."}
       ],
       "benchmarks": [
-        {"metric": "Desktop Lighthouse", "before": "94 / 0.146 CLS", "after": "100 / 0.000 CLS"},
-        {"metric": "CV PDF Export", "before": "Static external file", "after": "< 15 ms live pdf-lib stream"}
+        {"metric": "CV PDF Export", "before": "Static external file", "after": "Live pdf-lib stream from PostgreSQL profile"}
       ],
       "nextSteps": "Add recruiter email webhook notifications when SMTP relay is configured."
     }'::jsonb,
@@ -145,20 +155,19 @@ VALUES
     ARRAY['Sub-second polling with TanStack Query', 'Zero-downtime Docker Compose local dev'],
     ARRAY['React', 'Zustand', 'TanStack Query', 'Node.js', 'Docker'],
     '[
-      {"label": "Query Speedup", "value": "4.2x", "detail": "Composite index (service, created_at, id)"},
-      {"label": "Bundle Cut", "value": "-32%", "detail": "Route-level React.lazy splitting"}
+      {"label": "Query Pattern", "value": "Keyset", "detail": "Composite index (service, created_at, id)"},
+      {"label": "Bundle Strategy", "value": "Lazy", "detail": "Route-level React.lazy splitting"}
     ]'::jsonb,
     '{
       "subtitle": "High-frequency telemetry visualization with deterministic keyset pagination and zero-drop error budgets.",
-      "bottleneck": "OFFSET pagination across millions of telemetry events degraded p95 latency beyond 650 ms under concurrent inserts.",
+      "bottleneck": "OFFSET pagination across telemetry events degraded p95 latency under concurrent inserts.",
       "architectureFlow": ["Telemetry Ingestor", "PostgreSQL Keyset Index", "Express Aggregation API", "TanStack Query UI"],
       "adrDecisions": [
         {"title": "Keyset Cursor Pagination", "decision": "Replaced OFFSET with (metric_ts, id) keyset cursors.", "tradeoff": "O(limit) index scan independent of page depth."},
         {"title": "Selector-Scoped Zustand", "decision": "Split filter state into atomic selectors.", "tradeoff": "Eliminated sibling chart re-renders on range toggles."}
       ],
       "benchmarks": [
-        {"metric": "Feed p95 Query", "before": "650 ms (OFFSET)", "after": "18 ms (Keyset)"},
-        {"metric": "Initial JS Gzip", "before": "168 kB", "after": "114 kB"}
+        {"metric": "Feed Pagination", "before": "OFFSET pagination", "after": "Keyset cursor pagination"}
       ],
       "nextSteps": "Add automated SLO burn-rate alert rules."
     }'::jsonb,
@@ -199,10 +208,10 @@ WHERE NOT EXISTS (
 );
 
 
--- Remove the legacy demo analytics rows that are no longer seeded (safe/idempotent).
+-- Remove legacy demo/E2E-fixture analytics rows that are no longer seeded (safe/idempotent).
 DELETE FROM analytics_daily_metrics
-WHERE (metric_date, total_views, unique_visitors, cv_downloads, contact_inquiries) IN (
-  (DATE '2026-11-23', 28, 16, 4, 1),
-  (DATE '2026-11-24', 42, 23, 6, 2),
-  (DATE '2026-11-25', 35, 19, 5, 1)
-);
+WHERE metric_date BETWEEN DATE '2026-11-23' AND DATE '2026-11-28';
+DELETE FROM analytics_daily_visitors
+WHERE metric_date BETWEEN DATE '2026-11-23' AND DATE '2026-11-28';
+DELETE FROM analytics_daily_pages
+WHERE metric_date BETWEEN DATE '2026-11-23' AND DATE '2026-11-28';

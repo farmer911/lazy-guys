@@ -150,11 +150,10 @@ export const AppRoutes = () => {
               <Route path="/contact" element={<LazyContactPage profile={profile} />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
+            <RecruiterFooterCta profile={profile} />
           </Suspense>
         )}
       </main>
-
-      {profile && <RecruiterFooterCta profile={profile} />}
     </div>
   );
 };

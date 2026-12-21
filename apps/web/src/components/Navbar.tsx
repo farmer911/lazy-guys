@@ -79,13 +79,27 @@ export const Navbar = ({ fullName, availabilityText }: NavbarProps) => {
               lazy-guy<span className="text-primary">.dev</span>
             </span>
           </NavLink>
-          {availabilityText && (
-            <span className="hidden xl:inline-flex items-center gap-1.5 rounded-full bg-surface-low px-2.5 py-1 font-label text-[11px] font-medium text-on-surface-variant border border-outline-variant/25">
+          {availabilityText ? (
+            <span
+              data-testid="navbar-availability"
+              className="hidden xl:inline-flex items-center gap-1.5 rounded-full bg-surface-low px-2.5 py-1 font-label text-[11px] font-medium text-on-surface-variant border border-outline-variant/25"
+            >
               <span className="relative flex h-2 w-2">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-status-ok-dot opacity-75" />
                 <span className="relative inline-flex h-2 w-2 rounded-full bg-status-ok-dot" />
               </span>
               <span>{availabilityText}</span>
+            </span>
+          ) : (
+            <span
+              data-testid="navbar-availability-placeholder"
+              aria-hidden="true"
+              className="hidden xl:inline-flex items-center gap-1.5 rounded-full bg-surface-low px-2.5 py-1 font-label text-[11px] font-medium text-on-surface-variant border border-outline-variant/25"
+            >
+              <span className="relative flex h-2 w-2">
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-status-ok-dot" />
+              </span>
+              <span>{t.about.openToOpportunities}</span>
             </span>
           )}
         </div>

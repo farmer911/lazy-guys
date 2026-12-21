@@ -130,4 +130,15 @@ describe('Navbar (Stitch 1-to-1 Pill Bar, Segmented Theme Toggle & Mobile Drawer
     expect(drawerViBtn).toHaveAttribute('aria-pressed', 'true');
     expect(localStorage.getItem('lg-lang')).toBe('vi');
   });
+
+  it('reserves the availability pill slot while profile data is loading (no layout shift)', () => {
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <Navbar />
+      </MemoryRouter>
+    );
+    expect(screen.getByTestId('navbar-availability-placeholder')).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.queryByTestId('navbar-availability')).not.toBeInTheDocument();
+  });
+
 });

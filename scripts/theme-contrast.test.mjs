@@ -77,3 +77,11 @@ test('theme CSS tokens meet WCAG AA 4.5:1 for semantic text/background pairs', (
 
   assert.deepEqual(failures, [], `WCAG AA contrast failures:\n${failures.join('\n')}`);
 });
+
+
+test('text utilities do not lower opacity below WCAG AA on small text and placeholders stay full-opacity', () => {
+  const cssSrc = fs.readFileSync(path.join(root, 'apps', 'web', 'src', 'index.css'), 'utf8');
+  assert.ok(!/placeholder:text-on-surface-variant\/\d+/.test(cssSrc), 'placeholder text must not be alpha-reduced');
+  const projects = fs.readFileSync(path.join(root, 'apps', 'web', 'src', 'components', 'ProjectsPage.tsx'), 'utf8');
+  assert.ok(!/text-on-surface-variant opacity-\d+/.test(projects), 'muted text must not use opacity-75');
+});

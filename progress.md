@@ -72,9 +72,16 @@
   - **VI max-length leak:** added explicit max messages in `specs/contracts/portfolio.ts` for name/email/message + VI/EN translations + mapping/fallback in `ContactForm.tsx` (`Too big:` → localized `fieldTooLong`); RTL test proves a 130-char VI name shows `Họ và tên không được vượt quá 120 ký tự` and no English Zod default.
   - **Fresh verification:** `./init.sh` exit 0; `npm run test:unit` → **105 Node + 32 Python + 17 API + 18 Web RTL**; `npm run typecheck` exit 0; `npm run build` exit 0 (0 build warnings); `npm run test:e2e` **5/5**; `npm run check:harness` exit 0. feat-001 set back to `ready-for-eval` for **Evaluator #2** (fresh context).
 
+- [x] **Evaluator #2 FAIL → remediation #2 (2026-12-21):**
+  - Independent evaluator #2 evaluated `652650d`: **FAIL** (functional 7, UX 6, visual 6, code 6; 4 blocking).
+  - **CLS regression fixed:** moved `<RecruiterFooterCta>` inside `<Suspense>` (`apps/web/src/App.tsx`) so no footer mounts while a lazy route shows `RouteSkeleton`; added `Navbar` availability placeholder with matching pill geometry (`Navbar.tsx`) and switched Google Fonts `display=swap` → `display=optional` (`index.html`). Production preview `PerformanceObserver` CLS at 1280×800: **0.0002** on all 5 routes (was /projects 0.1088, /case-study 0.1204, /experience 0.0787, /contact 0.0684).
+  - **Remaining contrast fixed:** contact placeholders now full opacity (`placeholder:text-on-surface-variant`; live `::placeholder` contrast 5.98:1 light, 7.86:1 dark); removed `opacity-75` on Projects spotlight comment. `scripts/theme-contrast.test.mjs` guards both.
+  - **Unsubstantiated numbers removed from seed:** replaced KPI/impact/benchmark/achievement numbers (Lighthouse 100/100, 94% coverage, CLS 0.000, -45%, 14 ms, 4.2x, -32%, 50k+ DAU, 650 ms/18 ms, 168/114 kB, 15 ms) with qualitative claims; profile `achievements` and experience `highlights` now upsert into existing DB rows; `scripts/seed-content.test.mjs` guards no numeric claims.
+  - **All legacy analytics cleaned:** seed now idempotently deletes `analytics_daily_metrics`/`_visitors`/`_pages` for the whole `2026-11-23..2026-11-28` legacy/E2E fixture window; after `./init.sh` only 3 real recent days remain (0 rows for legacy dates, 0 child rows).
+  - **Verified:** `./init.sh` exit 0; `npm run test:unit` → **108 Node + 32 Python + 17 API + 20 Web RTL**; `npm run typecheck` exit 0; `npm run build` exit 0; `npm run test:e2e` **5/5**; `npm run check:harness` exit 0. feat-001 set `ready-for-eval` for **Evaluator #4** (previous FAIL artifact kept in git history at d88d4a4/d88d4a4^, removed before this round).
 ### What's Next
 
-1. Dispatch **Evaluator #2** (fresh independent context) against the remediation commit and write a new `evaluations/feat-001.json` verdict; only then mark `done`.
+1. Dispatch **Evaluator #4** (fresh independent context) against the remediation #2 commit and write a new `evaluations/feat-001.json` verdict; only then mark `done`.
 2. **Deferred (Phase 2, per Antigravity ROI review):** DSH adapter, signed ledger, state-machine API, canonical protocol, port 3 Python DAGs, multi-model canary. Revisit only if DSH becomes the daily host or the harness becomes a separate product.
 3. Residual known limit: local hooks do not fire on this DeepSeek host; protected `main` + CI is the trust root for merges.
 

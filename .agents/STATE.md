@@ -30,3 +30,11 @@
 - [x] Add idempotent cleanup of legacy seeded analytics rows and verify DB after init (0 rows)
 - [x] Fix VI over-length validation message (localized nameTooLong)
 - [ ] Commit remediation, dispatch fresh independent evaluator #2 (in progress)
+
+## Evaluator #2 FAIL → remediation #2 (2026-12-21)
+- [x] CLS: footer inside Suspense; Navbar availability placeholder; fonts display=optional → production CLS 0.0002 (all 5 routes)
+- [x] Placeholder contrast full opacity + spotlight opacity-75 removed
+- [x] Removed unsubstantiated numeric claims from db/seed.sql; achievements/experience upsert
+- [x] Analytics cleanup extended to 2026-11-23..28 + child tables (0 legacy rows)
+- [x] Gates: 108 Node + 32 Python + 17 API + 20 Web RTL, E2E 5/5, build/typecheck/harness green
+- [ ] Commit remediation #2, dispatch fresh Evaluator #4, mark done only if PASS

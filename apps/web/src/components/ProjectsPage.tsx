@@ -245,7 +245,7 @@ export const ProjectsPage = ({ projects, isLoading }: ProjectsPageProps) => {
 
                   {spotlight.case_study?.subtitle && (
                     <div className="rounded-lg bg-surface-lowest p-4 font-mono text-xs leading-relaxed text-on-surface shadow-xs">
-                      <p className="text-on-surface-variant opacity-75">
+                      <p className="text-on-surface-variant">
                         {t.projectsPage.archFocusComment}
                       </p>
                       <p className="mt-1 font-medium text-on-surface">
