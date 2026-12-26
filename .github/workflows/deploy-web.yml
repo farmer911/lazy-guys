@@ -1,0 +1,110 @@
+name: Deploy Web
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/web/**'
+      - 'packages/contracts/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'docker-compose.prod.yml'
+      - '.dockerignore'
+      - '.github/workflows/deploy-web.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vps-deploy
+  cancel-in-progress: false
+
+jobs:
+  verify-web:
+    name: Verify Web (Typecheck, Test & Build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install web workspace dependencies
+        run: npm ci --workspace=apps/web --include-workspace-root
+
+      - name: Typecheck web
+        run: npm run typecheck --workspace=apps/web
+
+      - name: Run web unit tests
+        run: npm run test --workspace=apps/web
+
+      - name: Build web production bundle
+        env:
+          VITE_API_URL: /api
+        run: npm run build --workspace=apps/web
+
+  deploy-web:
+    name: Deploy Web to VPS
+    needs: verify-web
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Rebuild and restart web container on VPS
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_PORT: ${{ secrets.VPS_PORT || '22' }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "$VPS_HOST" ] || [ -z "$VPS_USER" ] || [ -z "$VPS_SSH_KEY" ]; then
+            echo "::error::Missing VPS_HOST, VPS_USER, or VPS_SSH_KEY in GitHub Actions Secrets."
+            exit 1
+          fi
+
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+
+          ssh -i ~/.ssh/deploy_key \
+            -p "$VPS_PORT" \
+            -o BatchMode=yes \
+            -o StrictHostKeyChecking=accept-new \
+            -o ConnectTimeout=15 \
+            "${VPS_USER}@${VPS_HOST}" 'bash -s' <<'REMOTE_EOF'
+          set -euo pipefail
+          cd ~/apps/lazy-guys
+
+          echo "==> Syncing main branch"
+          git fetch origin main
+          git checkout -B main origin/main
+
+          echo "==> Rebuilding and restarting web container"
+          docker compose -f docker-compose.prod.yml up -d --build --no-deps web
+
+          echo "==> Verifying web container responds"
+          for i in $(seq 1 10); do
+            if curl -fsS http://127.0.0.1:8081/ > /dev/null; then
+              echo "==> Web is serving on 127.0.0.1:8081"
+              break
+            fi
+            if [ "$i" -eq 10 ]; then
+              echo "::error::Web failed readiness check after deploy"
+              docker compose -f docker-compose.prod.yml logs --tail=50 web
+              exit 1
+            fi
+            sleep 2
+          done
+
+          echo "==> Pruning dangling Docker images"
+          docker image prune -f
+          REMOTE_EOF

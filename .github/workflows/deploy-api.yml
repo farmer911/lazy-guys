@@ -1,0 +1,138 @@
+name: Deploy API
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/api/**'
+      - 'packages/contracts/**'
+      - 'db/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'docker-compose.prod.yml'
+      - '.dockerignore'
+      - '.github/workflows/deploy-api.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vps-deploy
+  cancel-in-progress: false
+
+jobs:
+  verify-api:
+    name: Verify API (Typecheck, Build & Integration Tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: lazyguy
+          POSTGRES_PASSWORD: lazyguy_secret
+          POSTGRES_DB: lazy_guy_portfolio
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U lazyguy -d lazy_guy_portfolio"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      PORT: 4000
+      DATABASE_URL: postgresql://lazyguy:lazyguy_secret@localhost:5432/lazy_guy_portfolio
+      CORS_ORIGIN: https://lazy-guys.com
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Initialize PostgreSQL schema and seed
+        run: |
+          PGPASSWORD=lazyguy_secret psql -h localhost -p 5432 -U lazyguy -d lazy_guy_portfolio -v ON_ERROR_STOP=1 -f db/schema.sql
+          PGPASSWORD=lazyguy_secret psql -h localhost -p 5432 -U lazyguy -d lazy_guy_portfolio -v ON_ERROR_STOP=1 -f db/seed.sql
+
+      - name: Install API workspace dependencies
+        run: npm ci --workspace=apps/api --include-workspace-root
+
+      - name: Typecheck API
+        run: npm run typecheck --workspace=apps/api
+
+      - name: Build API production bundle
+        run: npm run build --workspace=apps/api
+
+      - name: Run API integration tests
+        run: npm run test --workspace=apps/api
+
+  deploy-api:
+    name: Deploy API to VPS
+    needs: verify-api
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Rebuild and restart API container on VPS
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_PORT: ${{ secrets.VPS_PORT || '22' }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "$VPS_HOST" ] || [ -z "$VPS_USER" ] || [ -z "$VPS_SSH_KEY" ]; then
+            echo "::error::Missing VPS_HOST, VPS_USER, or VPS_SSH_KEY in GitHub Actions Secrets."
+            exit 1
+          fi
+
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+
+          ssh -i ~/.ssh/deploy_key \
+            -p "$VPS_PORT" \
+            -o BatchMode=yes \
+            -o StrictHostKeyChecking=accept-new \
+            -o ConnectTimeout=15 \
+            "${VPS_USER}@${VPS_HOST}" 'bash -s' <<'REMOTE_EOF'
+          set -euo pipefail
+          cd ~/apps/lazy-guys
+
+          echo "==> Syncing main branch"
+          git fetch origin main
+          git checkout -B main origin/main
+
+          # Future DB migration step (uncomment once you add a migration runner):
+          # docker compose -f docker-compose.prod.yml run --rm api npm run migrate
+
+          echo "==> Rebuilding and restarting api container"
+          docker compose -f docker-compose.prod.yml up -d --build --no-deps api
+
+          echo "==> Waiting for API healthcheck"
+          for i in $(seq 1 15); do
+            if docker compose -f docker-compose.prod.yml exec -T api wget -qO- http://127.0.0.1:4000/api/health; then
+              echo ""
+              echo "==> API is healthy"
+              break
+            fi
+            if [ "$i" -eq 15 ]; then
+              echo "::error::API failed healthcheck after deploy"
+              docker compose -f docker-compose.prod.yml logs --tail=50 api
+              exit 1
+            fi
+            sleep 2
+          done
+
+          echo "==> Pruning dangling Docker images"
+          docker image prune -f
+          REMOTE_EOF
