@@ -16,6 +16,6 @@
     "forceConsistentCasingInFileNames": true,
     "resolveJsonModule": true
   },
-  "include": ["src", "../../specs/contracts/**/*.ts"],
+  "include": ["src", "../../packages/contracts/**/*.ts"],
   "exclude": ["dist", "node_modules"]
 }

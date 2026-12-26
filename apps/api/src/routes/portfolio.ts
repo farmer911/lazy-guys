@@ -7,7 +7,7 @@ import {
   ContactSubmissionSchema,
   MAX_JD_PDF_BYTES,
   type JdAttachmentType,
-} from '../../../../specs/contracts/portfolio.js';
+} from '../../../../packages/contracts/portfolio.js';
 import { pool } from '../db/pool.js';
 import { asyncHandler } from '../lib/asyncHandler.js';
 

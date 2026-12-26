@@ -2,12 +2,12 @@ import { randomUUID } from 'node:crypto';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { ApiErrorResponse, ApiSuccessResponse } from '../../../../specs/contracts/common.js';
+import type { ApiErrorResponse, ApiSuccessResponse } from '../../../../packages/contracts/common.js';
 import type {
   ContactSubmissionAck,
   DailyAnalyticsReport,
   Project,
-} from '../../../../specs/contracts/portfolio.js';
+} from '../../../../packages/contracts/portfolio.js';
 import { createApp } from '../app.js';
 import { pool } from '../db/pool.js';
 

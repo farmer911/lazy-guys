@@ -5,12 +5,12 @@ import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { ApiErrorResponse } from '../../../../specs/contracts/common.js';
+import type { ApiErrorResponse } from '../../../../packages/contracts/common.js';
 import {
   ContactSubmissionSchema,
   type Project,
   type ProjectSummary,
-} from '../../../../specs/contracts/portfolio.js';
+} from '../../../../packages/contracts/portfolio.js';
 import { createApp } from '../app.js';
 import { pool } from '../db/pool.js';
 
@@ -205,7 +205,7 @@ describe('portfolio API integration', () => {
     const apiRoot = path.resolve(import.meta.dirname, '../..');
     runNpmBuild(apiRoot);
 
-    const distContractPath = path.join(apiRoot, 'dist', 'specs', 'contracts', 'portfolio.js');
+    const distContractPath = path.join(apiRoot, 'dist', 'packages', 'contracts', 'portfolio.js');
     const distAppPath = path.join(apiRoot, 'dist', 'apps', 'api', 'src', 'app.js');
     const contractJs = fs.readFileSync(distContractPath, 'utf8');
     expect(contractJs).toContain('export const ContactSubmissionSchema');

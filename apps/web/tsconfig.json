@@ -19,9 +19,9 @@
     "noUncheckedSideEffectImports": true,
     "paths": {
       "@/*": ["./src/*"],
-      "@contracts/*": ["../../specs/contracts/*"]
+      "@contracts/*": ["../../packages/contracts/*"]
     },
     "types": ["vitest/globals", "@testing-library/jest-dom/vitest"]
   },
-  "include": ["src", "../../specs/contracts/**/*.ts"]
+  "include": ["src", "../../packages/contracts/**/*.ts"]
 }

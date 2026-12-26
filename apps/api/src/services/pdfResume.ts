@@ -4,7 +4,7 @@ import type {
   Profile,
   Project,
   TechStack,
-} from '../../../../specs/contracts/portfolio.js';
+} from '../../../../packages/contracts/portfolio.js';
 
 export interface ResumePdfInput {
   readonly profile: Profile;

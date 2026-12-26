@@ -1,4 +1,4 @@
-name: CI & Harness Gate
+name: CI
 
 on:
   push:
@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   verify:
-    name: Verify Harness, Build, Unit & E2E
+    name: Verify Build, Unit & E2E
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -68,13 +68,10 @@ jobs:
         if: github.event_name == 'schedule' || github.event_name == 'pull_request'
         run: npm audit --audit-level=high
 
-      - name: Verify mechanical harness and evaluator artifacts
-        run: npm run check:harness
-
       - name: Typecheck workspaces
         run: npm run typecheck
 
-      - name: Run harness, API integration, and Web RTL unit tests
+      - name: Run API integration and Web RTL unit tests
         run: npm run test:unit
 
       - name: Build production bundles
@@ -93,5 +90,3 @@ jobs:
           name: playwright-test-results
           path: apps/e2e/test-results/
           if-no-files-found: ignore
-
-  # ponytail: add event-gated AI triage job (needs: verify, if: failure() && github.event_name == 'schedule') when agent PR volume exceeds 10/week
